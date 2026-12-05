@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { RequestMethod } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from './modules/database/database.service';
@@ -17,12 +18,12 @@ async function bootstrap() {
 
   // Load environment configuration
   const configService = app.get(ConfigService);
-  PORT = configService.get<number>('PORT', 3001);
+  PORT = Number(configService.get<string>('PORT', '3001'));
   BASE_URL = configService.get<string>('BASE_URL', 'api/v1');
   APP_NAME = configService.get<string>('APP_NAME', 'Doctor Appointment Platform');
 
   // Set global API prefix
-  app.setGlobalPrefix(BASE_URL);
+  app.setGlobalPrefix(BASE_URL, { exclude: [{ path: 'health', method: RequestMethod.GET }] });
 
   // Configure Swagger API documentation
   const swaggerConfig = new DocumentBuilder()

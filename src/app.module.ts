@@ -60,6 +60,7 @@ function flattenValidationErrors(errors: ValidationError[], parentPath = ''): Va
 
     // Application modules
     Modules.DatabaseModule,
+    Modules.HealthModule,
     Modules.UserModule,
     Modules.AuthModule,
     Modules.EmailModule,
