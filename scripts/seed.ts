@@ -12,19 +12,19 @@ import { DoctorClinicService } from '@/modules/doctor-clinic/doctor-clinic.servi
 import { seedRoles, seedPermissions, seedUsers, seedDoctors, seedClinics, seedDoctorClinics } from './seed/';
 
 async function bootstrap(): Promise<void> {
-  const app: INestApplicationContext = await NestFactory.createApplicationContext(CliModule);
-
-  const databaseService = app.get(DatabaseService);
-  const dataSource = databaseService.dataSource;
-
-  const userService = app.get(UserService);
-  const roleService = app.get(RoleService);
-  const userRoleService = app.get(UserRoleService);
-  const doctorService = app.get(DoctorService);
-  const clinicService = app.get(ClinicService);
-  const doctorClinicService = app.get(DoctorClinicService);
+  const app: INestApplicationContext = await NestFactory.createApplicationContext(CliModule, { abortOnError: false });
 
   try {
+    const databaseService = app.get(DatabaseService);
+    const dataSource = databaseService.dataSource;
+
+    const userService = app.get(UserService);
+    const roleService = app.get(RoleService);
+    const userRoleService = app.get(UserRoleService);
+    const doctorService = app.get(DoctorService);
+    const clinicService = app.get(ClinicService);
+    const doctorClinicService = app.get(DoctorClinicService);
+
     await dataSource.transaction(async (manager) => {
       console.log('=========================================');
       console.log('              Database Seeder');
@@ -54,10 +54,13 @@ async function bootstrap(): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     console.error('\n❌ Error:', message);
 
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await app.close();
   }
 }
 
-bootstrap().catch(console.error);
+bootstrap().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

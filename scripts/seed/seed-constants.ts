@@ -65,13 +65,13 @@ export const SEED_USERS = {
 
 export const SEED_CLINICS = [
   {
-    ownerEmail: 'clinicadmin1@example.com',
+    ownerEmail: SEED_USERS.CLINIC_ADMIN[0].email,
     name: 'Medical Clinic Niavaran',
     city: 'Tehran',
     address: 'Tehran, Niavaran',
   },
   {
-    ownerEmail: 'clinicadmin2@example.com',
+    ownerEmail: SEED_USERS.CLINIC_ADMIN[1].email,
     name: 'Medical Jordan',
     city: 'Tehran',
     address: 'Tehran, Jordan',
@@ -80,13 +80,13 @@ export const SEED_CLINICS = [
 
 export const SEED_DOCTORS = [
   {
-    userEmail: 'doctor1@example.com',
+    userEmail: SEED_USERS.DOCTORS[0].email,
     medicalCode: 'DOC-000001',
     experienceYears: 5,
     consultationFee: '500000',
   },
   {
-    userEmail: 'doctor2@example.com',
+    userEmail: SEED_USERS.DOCTORS[1].email,
     medicalCode: 'DOC-000002',
     experienceYears: 8,
     consultationFee: '700000',
@@ -95,12 +95,12 @@ export const SEED_DOCTORS = [
 
 export const SEED_DOCTOR_CLINICS = [
   {
-    doctorEmail: 'doctor1@example.com',
-    clinicOwnerEmail: 'clinicadmin1@example.com',
+    doctorEmail: SEED_DOCTORS[0].userEmail,
+    clinicOwnerEmail: SEED_CLINICS[0].ownerEmail,
   },
   {
-    doctorEmail: 'doctor2@example.com',
-    clinicOwnerEmail: 'clinicadmin2@example.com',
+    doctorEmail: SEED_DOCTORS[1].userEmail,
+    clinicOwnerEmail: SEED_CLINICS[1].ownerEmail,
   },
 ] as const;
 

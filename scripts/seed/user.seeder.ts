@@ -6,6 +6,7 @@ import { UserRoleService } from '@/modules/user-role/user-role.service';
 import { RoleService } from '@/modules/role/role.service';
 import { UserStatus } from '@/modules/user/enums';
 import { ALL_SEED_USERS } from './seed-constants';
+import { UserRole } from '@/modules/user-role/entities';
 
 export async function seedUsers(
   userService: UserService,
@@ -25,9 +26,32 @@ export async function seedUsers(
       where: {
         email: userData.email,
       },
+      withDeleted: true,
     });
 
     if (exists) {
+      if (userRole === ROLES.SUPER_ADMIN) {
+        const { role } = await roleService.findByName({
+          name: ROLES.SUPER_ADMIN,
+          manager,
+        });
+
+        const hasAdminRole = await manager.existsBy(UserRole, {
+          userId: exists.id,
+          roleId: role.id,
+        });
+
+        if (
+          exists.status !== UserStatus.ACTIVE ||
+          exists.deletedAt ||
+          !hasAdminRole
+        ) {
+          throw new Error(
+            `Seed Super Admin "${userData.email}" already exists without active Super Admin access.`,
+          );
+        }
+      }
+
       continue;
     }
 
@@ -67,5 +91,5 @@ export async function seedUsers(
     }
   }
 
-  console.log(`✅ ${ALL_SEED_USERS.length} users seeded.`);
+  console.log(`✅ ${ALL_SEED_USERS.length} seed users processed.`);
 }
