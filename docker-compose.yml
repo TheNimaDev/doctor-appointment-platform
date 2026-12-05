@@ -1,0 +1,73 @@
+services:
+  backend:
+    build: .
+    init: true
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-3000}
+      APP_NAME: ${APP_NAME:-Doctor Appointment Platform}
+      BASE_URL: ${BASE_URL:-api/v1}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-doctor_appointment_platform}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env.docker to a non-root database user}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
+      DB_LOGGING: ${DB_LOGGING:-false}
+      JWT_TOKEN_SECRET: ${JWT_TOKEN_SECRET:?Set JWT_TOKEN_SECRET in .env.docker}
+      JWT_EXPIRES: ${JWT_EXPIRES:-1h}
+      REFRESH_TOKEN_EXPIRES: ${REFRESH_TOKEN_EXPIRES:-12h}
+      REFRESH_TOKEN_REMEMBER_EXPIRES: ${REFRESH_TOKEN_REMEMBER_EXPIRES:-7d}
+      EMAIL_EXPIRES: ${EMAIL_EXPIRES:-10m}
+      EMAIL_COOLDOWN: ${EMAIL_COOLDOWN:-1m}
+      EMAIL_HOST: ${EMAIL_HOST:-mail.example.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@example.com}
+      ZIBAL_URL: ${ZIBAL_URL:-https://gateway.zibal.ir}
+      ZIBAL_MERCHANT_ID: ${ZIBAL_MERCHANT_ID:-zibal}
+      ZIBAL_CALLBACK_URL: ${ZIBAL_CALLBACK_URL:-http://localhost:${DOCKER_PUBLISHED_PORT}/api/v1/transactions}
+    ports:
+      - '127.0.0.1:${DOCKER_PUBLISHED_PORT:?Set DOCKER_PUBLISHED_PORT in .env.docker}:${PORT:-3000}'
+    networks:
+      - app
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then(response => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));"
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 30s
+
+  mysql:
+    image: mysql:8.0
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-doctor_appointment_platform}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.docker to a non-root database user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.docker}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - app
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -e "SELECT 1"'
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 40s
+
+networks:
+  app:
+
+volumes:
+  mysql_data:
