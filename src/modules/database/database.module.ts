@@ -1,26 +1,15 @@
 import { Global, Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseService } from './database.service';
-import { join } from 'node:path';
+import { databaseOptions } from './database.options';
 
 @Global()
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'mysql',
-        host: configService.get<string>('DB_HOST', 'localhost'),
-        port: Number(configService.get<string>('DB_PORT', '3306')),
-        username: configService.get<string>('DB_USERNAME', 'root'),
-        password: configService.get<string>('DB_PASSWORD', ''),
-        database: configService.get<string>('DB_NAME', 'doctor_appointment_platform'),
-        entities: [join(__dirname, '..', '**', '*.entity.{ts,js}')],
-        synchronize: configService.get<string>('DB_SYNCHRONIZE', 'false') === 'true',
-        logging: configService.get<string>('DB_LOGGING', 'false') === 'true',
-      }),
+      useFactory: databaseOptions,
     }),
   ],
   exports: [DatabaseService],
