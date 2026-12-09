@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { DoctorSchedule } from './entities';
-import { checkDatabaseError } from '@/lib';
+import { checkDatabaseError, timeToMinutes } from '@/lib';
 import {
   BaseException,
   CreateDoctorSchedulePayload,
@@ -47,11 +47,41 @@ export class DoctorScheduleService {
     return manager?.getRepository(DoctorSchedule) ?? this.doctorScheduleRepository;
   }
 
+  private validateScheduleTime({
+    startTime,
+    endTime,
+    slotDuration,
+  }: Pick<DoctorSchedule, 'startTime' | 'endTime' | 'slotDuration'>): void {
+    if (!Number.isInteger(slotDuration) || slotDuration < 1 || slotDuration > 240) {
+      throw new BadRequestException({
+        message: 'Slot duration must be an integer between 1 and 240 minutes.',
+        error: 'Invalid Slot Duration',
+      } satisfies BaseException);
+    }
+
+    const timePattern = /^([01]\d|2[0-3]):[0-5]\d(:00)?$/;
+    if (!timePattern.test(startTime) || !timePattern.test(endTime)) {
+      throw new BadRequestException({
+        message: 'Schedule times must use whole minutes within a single day.',
+        error: 'Invalid Schedule Time',
+      } as BaseException);
+    }
+
+    const availableMinutes = timeToMinutes(endTime) - timeToMinutes(startTime);
+    if (availableMinutes < slotDuration) {
+      throw new BadRequestException({
+        message: 'The schedule must end after it starts and allow at least one full slot.',
+        error: 'Invalid Schedule Time Range',
+      } satisfies BaseException);
+    }
+  }
+
   /**
    * Create a new doctor schedule.
    */
   async createDoctorSchedule(payload: CreateDoctorSchedulePayload): Promise<DoctorScheduleResponse> {
     const repository = this.getRepository(payload.manager);
+    this.validateScheduleTime(payload);
 
     try {
       const { doctorClinic } = await this.doctorClinicService.findByDoctorAndClinic({
@@ -333,6 +363,7 @@ export class DoctorScheduleService {
         } as BaseException);
       }
 
+      this.validateScheduleTime(doctorSchedule);
       const updatedSchedule = await repository.save(doctorSchedule);
 
       return {

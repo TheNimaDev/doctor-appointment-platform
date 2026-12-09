@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsString, Max, Min, IsNumber, Matches, IsUUID } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, Max, Min, IsInt, Matches, IsUUID } from 'class-validator';
 import { DayOfWeek } from '../enums';
 
 export class CreateDoctorScheduleDto {
@@ -25,7 +25,7 @@ export class CreateDoctorScheduleDto {
   endTime: string;
 
   @IsNotEmpty()
-  @IsNumber()
+  @IsInt()
   @Min(1)
   @Max(240)
   slotDuration: number;

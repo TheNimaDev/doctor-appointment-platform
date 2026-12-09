@@ -325,7 +325,8 @@ export class TimeSlotService {
         } as BaseException);
       }
 
-      if (payload.status !== TimeSlotStatus.EXPIRED && isDateTimeExpired(timeSlot.date, timeSlot.endTime)) {
+      const expiryTime = payload.status === TimeSlotStatus.HELD ? timeSlot.startTime : timeSlot.endTime;
+      if (payload.status !== TimeSlotStatus.EXPIRED && isDateTimeExpired(timeSlot.date, expiryTime)) {
         throw new BadRequestException({
           message: `Cannot update an expired time slot to ${payload.status}.`,
           error: 'Time Slot Expired',
