@@ -66,6 +66,7 @@ export class PaymentService {
       where: {
         id: payload.id,
       },
+      ...(payload.lockForUpdate && { lock: { mode: 'pessimistic_write' } }),
     });
 
     if (!payment) {
@@ -112,13 +113,7 @@ export class PaymentService {
     const repository = this.getRepository(payload.manager);
 
     try {
-      const payment = await repository.preload({
-        id: payload.id,
-        status: payload.status,
-        ...(payload.paidAt !== undefined && {
-          paidAt: payload.paidAt,
-        }),
-      });
+      const payment = await repository.findOneBy({ id: payload.id });
 
       if (!payment) {
         throw new NotFoundException({
@@ -127,6 +122,10 @@ export class PaymentService {
         } as BaseException);
       }
 
+      payment.status = payload.status;
+      if (payload.paidAt !== undefined) {
+        payment.paidAt = payload.paidAt;
+      }
       const savedPayment = await repository.save(payment);
 
       return {

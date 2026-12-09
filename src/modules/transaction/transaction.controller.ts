@@ -1,8 +1,9 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { TransactionService } from './transaction.service';
 import { CreateTransactionDto } from './dto';
 import { ConfigService } from '@nestjs/config';
-import { ApiResponse } from '@/types';
+import type { ApiResponse, ZibalCallbackStatus } from '@/types';
+import { Public } from '@/common';
 import * as TransactionDecorator from './decorators';
 
 @Controller('transactions')
@@ -27,6 +28,17 @@ export class TransactionController {
 
     return {
       message: paymentUrl,
+    };
+  }
+
+  @Get()
+  @Public()
+  @TransactionDecorator.ZibalCallbackDecorators()
+  async callback(@Query('trackId') trackId: string): Promise<ApiResponse<ZibalCallbackStatus>> {
+    const data = await this.transactionService.verifyZibalPayment({ trackId });
+    return {
+      message: 'Payment result checked.',
+      data,
     };
   }
 }

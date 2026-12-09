@@ -26,6 +26,7 @@ export interface CreatePaymentPayload {
 export interface FindPaymentByIdPayload {
   id: string;
   manager?: EntityManager;
+  lockForUpdate?: boolean;
 }
 
 /** Parameters for finding a payment by appointment ID. */
