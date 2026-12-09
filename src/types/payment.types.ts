@@ -32,6 +32,7 @@ export interface FindPaymentByIdPayload {
 export interface FindPaymentByAppointmentIdPayload {
   appointmentId: string;
   manager?: EntityManager;
+  lockForUpdate?: boolean;
 }
 
 /** Parameters for updating a payment status. */

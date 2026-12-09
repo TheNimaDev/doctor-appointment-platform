@@ -90,6 +90,7 @@ export class PaymentService {
       where: {
         appointmentId: payload.appointmentId,
       },
+      ...(payload.lockForUpdate && { lock: { mode: 'pessimistic_write' } }),
     });
 
     if (!payment) {

@@ -302,6 +302,10 @@ export class TimeSlotService {
         id: payload.id,
       });
 
+      if (payload.appointmentId) {
+        query.addSelect('timeSlot.holdAppointmentId');
+      }
+
       const timeSlot = await query.setLock('pessimistic_write').getOne();
 
       if (!timeSlot) {
@@ -312,6 +316,14 @@ export class TimeSlotService {
       }
 
       const allowed = TIME_SLOT_ALLOWED_TRANSITIONS[timeSlot.status];
+      const ownedByAppointment = Boolean(payload.appointmentId && timeSlot.holdAppointmentId === payload.appointmentId);
+      const releasingAppointmentSlot = Boolean(payload.appointmentId && payload.status === TimeSlotStatus.AVAILABLE);
+      if ((payload.status === TimeSlotStatus.BOOKED || releasingAppointmentSlot) && !ownedByAppointment) {
+        throw new BadRequestException({
+          message: 'The time slot is no longer held by this appointment.',
+          error: 'Time Slot Hold Mismatch',
+        } as BaseException);
+      }
 
       if (payload.status !== TimeSlotStatus.EXPIRED && isDateTimeExpired(timeSlot.date, timeSlot.endTime)) {
         throw new BadRequestException({
@@ -320,7 +332,10 @@ export class TimeSlotService {
         } as BaseException);
       }
 
-      if (!allowed.includes(payload.status)) {
+      const validTransition = releasingAppointmentSlot
+        ? timeSlot.status === TimeSlotStatus.HELD || timeSlot.status === TimeSlotStatus.BOOKED
+        : allowed.includes(payload.status);
+      if (!validTransition) {
         throw new BadRequestException({
           message: `Cannot change time slot status from ${timeSlot.status} to ${payload.status}.`,
           error: 'Invalid Time Slot Status Transition',
@@ -328,8 +343,11 @@ export class TimeSlotService {
       }
 
       timeSlot.status = payload.status;
+      if (releasingAppointmentSlot) {
+        timeSlot.holdAppointmentId = null;
+      }
 
-      const updatedTimeSlot = await repository.save(timeSlot);
+      const { holdAppointmentId: _holdAppointmentId, ...updatedTimeSlot } = await repository.save(timeSlot);
 
       return {
         timeSlot: updatedTimeSlot,

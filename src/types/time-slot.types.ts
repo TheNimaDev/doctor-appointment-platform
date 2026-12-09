@@ -73,6 +73,7 @@ export interface UpdateTimeSlotStatusPayload {
   id: string;
   status: TimeSlotStatus;
   manager?: EntityManager;
+  appointmentId?: string;
 }
 
 /** Ownership of a slot held for an appointment, written in the appointment transaction. */

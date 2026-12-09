@@ -25,6 +25,7 @@ import { APPOINTMENT_ALLOWED_TRANSITIONS } from './constants';
 import { PatientService } from '../patient/patient.service';
 import ms from 'ms';
 import { PaymentService } from '../payment/payment.service';
+import { PaymentStatus } from '../payment/enums';
 import { DoctorScheduleService } from '../doctor-schedule/doctor-schedule.service';
 import { DoctorClinicService } from '../doctor-clinic/doctor-clinic.service';
 
@@ -259,6 +260,7 @@ export class AppointmentService {
         await this.timeSlotService.updateStatus({
           id: appointment.timeSlotId,
           status: TimeSlotStatus.AVAILABLE,
+          appointmentId: appointment.id,
           manager,
         });
       }
@@ -296,6 +298,28 @@ export class AppointmentService {
           message: `Cannot change appointment status from ${appointment.status} to ${payload.status}.`,
           error: 'Invalid Appointment Status Transition',
         } as BaseException);
+      }
+
+      if (payload.status === AppointmentStatus.CONFIRMED) {
+        const { payment } = await this.paymentService.findByAppointmentId({
+          appointmentId: appointment.id,
+          manager: payload.manager,
+          lockForUpdate: true,
+        });
+
+        if (payment.status !== PaymentStatus.SUCCESS) {
+          throw new BadRequestException({
+            message: 'A successful payment is required to confirm the appointment.',
+            error: 'Payment Not Successful',
+          } as BaseException);
+        }
+
+        await this.timeSlotService.updateStatus({
+          id: appointment.timeSlotId,
+          status: TimeSlotStatus.BOOKED,
+          appointmentId: appointment.id,
+          manager: payload.manager,
+        });
       }
 
       appointment.status = payload.status;
