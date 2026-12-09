@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, LessThanOrEqual, Repository } from 'typeorm';
 import { Appointment } from './entities';
-import { checkDatabaseError, combineDateAndTime, getServerDateTime } from '@/lib';
+import { checkDatabaseError, getServerDateTime } from '@/lib';
 import {
   BaseException,
   FindAppointmentByIdPayload,
@@ -171,6 +171,12 @@ export class AppointmentService {
 
         const savedAppointment = await repository.save(appointment);
 
+        await this.timeSlotService.recordAppointmentHold({
+          timeSlotId: timeSlot.id,
+          appointmentId: savedAppointment.id,
+          manager,
+        });
+
         await this.paymentService.create({
           appointmentId: savedAppointment.id,
           amount: doctor.consultationFee,
@@ -321,36 +327,33 @@ export class AppointmentService {
    */
   async expireAppointments(): Promise<void> {
     const now = getServerDateTime();
+    const expiredPending = {
+      status: AppointmentStatus.PENDING,
+      expiresAt: LessThanOrEqual(now),
+    };
+    const candidates = await this.appointmentRepository.find({
+      select: { id: true },
+      where: expiredPending,
+    });
 
-    await this.databaseService.dataSource.transaction(async (manager) => {
-      const repository = this.getRepository(manager);
+    for (const { id } of candidates) {
+      await this.databaseService.dataSource.transaction(async (manager) => {
+        const repository = this.getRepository(manager);
+        const appointment = await repository.findOne({
+          where: { id, ...expiredPending },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!appointment) {
+          return;
+        }
 
-      const appointments = await repository
-        .createQueryBuilder('appointment')
-        .setLock('pessimistic_write')
-        .where('appointment.status = :status', {
-          status: AppointmentStatus.PENDING,
-        })
-        .andWhere('appointment.expiresAt IS NOT NULL')
-        .andWhere('appointment.expiresAt <= :now', { now })
-        .getMany();
-
-      for (const appointment of appointments) {
-        const { timeSlot } = await this.timeSlotService.getById({
-          id: appointment.timeSlotId,
+        await repository.update(appointment.id, { status: AppointmentStatus.EXPIRED });
+        await this.timeSlotService.releaseAppointmentHold({
+          timeSlotId: appointment.timeSlotId,
+          appointmentId: appointment.id,
           manager,
         });
-
-        if (timeSlot.status === TimeSlotStatus.HELD) {
-          const slotStartDateTime = combineDateAndTime(timeSlot.date, timeSlot.startTime);
-
-          await this.timeSlotService.updateStatus({
-            id: timeSlot.id,
-            status: slotStartDateTime <= now ? TimeSlotStatus.EXPIRED : TimeSlotStatus.AVAILABLE,
-            manager,
-          });
-        }
-      }
-    });
+      });
+    }
   }
 }

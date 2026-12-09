@@ -14,6 +14,7 @@ import {
   FindTimeSlotsByClinicOrDoctorPayload,
   FindTimeSlotsByClinicAndDoctorPayload,
   GetTimeSlotByIdPayload,
+  TimeSlotAppointmentHoldPayload,
   UpdateTimeSlotStatusHandlerPayload,
   UpdateTimeSlotStatusPayload,
   DeleteTimeSlotPayload,
@@ -24,6 +25,7 @@ import {
   combineDateAndTime,
   getDayOfWeek,
   getServerDate,
+  getServerDateTime,
   getServerTime,
   isDateTimeExpired,
   minutesToTime,
@@ -342,6 +344,29 @@ export class TimeSlotService {
         mainResource: 'TimeSlot',
       });
     }
+  }
+
+  async recordAppointmentHold({ timeSlotId, appointmentId, manager }: TimeSlotAppointmentHoldPayload): Promise<void> {
+    await this.getRepository(manager).update(timeSlotId, {
+      holdAppointmentId: appointmentId,
+    });
+  }
+
+  async releaseAppointmentHold({ timeSlotId, appointmentId, manager }: TimeSlotAppointmentHoldPayload): Promise<void> {
+    const repository = this.getRepository(manager);
+    const timeSlot = await repository.findOne({
+      where: { id: timeSlotId, status: TimeSlotStatus.HELD, holdAppointmentId: appointmentId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!timeSlot) {
+      return;
+    }
+
+    const startsAt = combineDateAndTime(timeSlot.date, timeSlot.startTime);
+    await repository.update(timeSlot.id, {
+      status: startsAt <= getServerDateTime() ? TimeSlotStatus.EXPIRED : TimeSlotStatus.AVAILABLE,
+      holdAppointmentId: null,
+    });
   }
 
   /**

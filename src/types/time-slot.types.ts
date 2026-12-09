@@ -3,8 +3,8 @@ import { TimeSlot } from '@/modules/time-slot/entities';
 import { TimeSlotStatus } from '@/modules/time-slot/enums';
 import { DoctorScheduleResponse } from './doctor-schedule.types';
 
-/** TimeSlot without relation data. */
-export type SafeTimeSlot = Omit<TimeSlot, 'schedule' | 'appointments'>;
+/** TimeSlot without relation data or internal hold ownership. */
+export type SafeTimeSlot = Omit<TimeSlot, 'schedule' | 'appointments' | 'holdAppointmentId'>;
 
 /** TimeSlot API response. */
 export interface TimeSlotResponse {
@@ -73,6 +73,13 @@ export interface UpdateTimeSlotStatusPayload {
   id: string;
   status: TimeSlotStatus;
   manager?: EntityManager;
+}
+
+/** Ownership of a slot held for an appointment, written in the appointment transaction. */
+export interface TimeSlotAppointmentHoldPayload {
+  timeSlotId: string;
+  appointmentId: string;
+  manager: EntityManager;
 }
 
 /** Parameters for deleting a time slot. */

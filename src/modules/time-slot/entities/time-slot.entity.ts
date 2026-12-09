@@ -3,6 +3,8 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  ForeignKey,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -45,6 +47,11 @@ export class TimeSlot {
     default: TimeSlotStatus.AVAILABLE,
   })
   status: TimeSlotStatus;
+
+  @Column({ type: 'uuid', length: 36, nullable: true, select: false })
+  @Index('IDX_time_slots_hold_appointment')
+  @ForeignKey(() => Appointment, { name: 'FK_time_slots_hold_appointment', onDelete: 'SET NULL' })
+  holdAppointmentId: string | null;
 
   @OneToMany(() => Appointment, (appointment) => appointment.timeSlot)
   appointments: Appointment[];
