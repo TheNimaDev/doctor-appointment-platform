@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, LessThanOrEqual, Repository } from 'typeorm';
 import { Appointment } from './entities';
@@ -20,6 +20,12 @@ import { TimeSlotService } from '@/modules/time-slot/time-slot.service';
 import { TimeSlotStatus } from '@/modules/time-slot/enums';
 import { DatabaseService } from '@/modules/database/database.service';
 import { DoctorService } from '@/modules/doctor/doctor.service';
+import { DoctorStatus } from '@/modules/doctor/enums';
+import { Clinic } from '@/modules/clinic/entities';
+import { ClinicStatus } from '@/modules/clinic/enums';
+import { DoctorClinic } from '@/modules/doctor-clinic/entities';
+import { DoctorSchedule } from '@/modules/doctor-schedule/entities';
+import { ScheduleStatus } from '@/modules/doctor-schedule/enums';
 import { AppointmentStatus } from './enums';
 import { APPOINTMENT_ALLOWED_TRANSITIONS } from './constants';
 import { PatientService } from '../patient/patient.service';
@@ -134,22 +140,12 @@ export class AppointmentService {
    */
   async reserveAppointment(payload: ReserveAppointmentPayload): Promise<AppointmentResponse> {
     try {
-      return await this.databaseService.dataSource.transaction(async (manager) => {
+      return await this.databaseService.dataSource.transaction('READ COMMITTED', async (manager) => {
         const repository = this.getRepository(manager);
-
-        const { timeSlot } = await this.timeSlotService.updateStatus({
-          id: payload.timeSlotId,
-          status: TimeSlotStatus.HELD,
-          manager,
-        });
-
-        const { patient } = await this.patientService.findById({
-          id: payload.patientId,
-          manager,
-        });
+        const { timeSlot: candidate } = await this.timeSlotService.getById({ id: payload.timeSlotId, manager });
 
         const { doctorSchedule } = await this.doctorScheduleService.getById({
-          id: timeSlot.scheduleId,
+          id: candidate.scheduleId,
           manager,
         });
 
@@ -160,6 +156,77 @@ export class AppointmentService {
 
         const { doctor } = await this.doctorService.findById({
           id: doctorClinic.doctorId,
+          status: DoctorStatus.ACTIVE,
+          manager,
+          lockForUpdate: true,
+        });
+
+        const clinic = await manager.findOne(Clinic, {
+          where: { id: doctorClinic.clinicId },
+          lock: { mode: 'pessimistic_read' },
+        });
+        const currentDoctorClinic = await manager.findOne(DoctorClinic, {
+          where: { id: doctorClinic.id },
+          lock: { mode: 'pessimistic_read' },
+        });
+        const currentSchedule = await manager.findOne(DoctorSchedule, {
+          where: { id: doctorSchedule.id },
+          lock: { mode: 'pessimistic_read' },
+        });
+
+        if (
+          clinic?.status !== ClinicStatus.ACTIVE ||
+          currentDoctorClinic?.doctorId !== doctor.id ||
+          currentDoctorClinic.clinicId !== clinic.id ||
+          currentSchedule?.doctorClinicId !== currentDoctorClinic.id ||
+          currentSchedule.status !== ScheduleStatus.ACTIVE
+        ) {
+          throw new ConflictException({
+            message: 'The time slot is no longer associated with an active schedule, doctor and clinic.',
+            error: 'Time Slot Schedule Unavailable',
+          } satisfies BaseException);
+        }
+
+        const { timeSlot } = await this.timeSlotService.updateStatus({
+          id: candidate.id,
+          status: TimeSlotStatus.HELD,
+          manager,
+        });
+
+        if (timeSlot.scheduleId !== currentSchedule.id) {
+          throw new ConflictException({
+            message: 'The time slot schedule changed during reservation.',
+            error: 'Time Slot Schedule Changed',
+          } satisfies BaseException);
+        }
+
+        const overlaps = await repository
+          .createQueryBuilder('appointment')
+          .withDeleted()
+          .innerJoin('appointment.timeSlot', 'slot')
+          .innerJoin('slot.schedule', 'schedule')
+          .innerJoin('schedule.doctorClinic', 'doctorClinic')
+          .where('appointment.deletedAt IS NULL')
+          .andWhere('doctorClinic.doctorId = :doctorId', { doctorId: doctor.id })
+          .andWhere('slot.date = :date AND slot.startTime < :endTime AND slot.endTime > :startTime', {
+            date: timeSlot.date,
+            startTime: timeSlot.startTime,
+            endTime: timeSlot.endTime,
+          })
+          .andWhere('appointment.status NOT IN (:...releasedStatuses)', {
+            releasedStatuses: [AppointmentStatus.CANCELLED, AppointmentStatus.EXPIRED],
+          })
+          .getExists();
+
+        if (overlaps) {
+          throw new ConflictException({
+            message: 'The doctor already has an appointment that overlaps this time slot.',
+            error: 'Overlapping Doctor Appointment',
+          } satisfies BaseException);
+        }
+
+        const { patient } = await this.patientService.findById({
+          id: payload.patientId,
           manager,
         });
 

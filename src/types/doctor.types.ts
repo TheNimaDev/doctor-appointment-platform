@@ -47,6 +47,7 @@ export interface FindDoctorByIdPayload {
   id: string;
   status?: DoctorStatus;
   manager?: EntityManager;
+  lockForUpdate?: boolean;
 }
 
 /** Parameters for finding a doctor by user ID. */

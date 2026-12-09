@@ -93,6 +93,7 @@ export class DoctorService {
     const repository = this.getRepository(payload.manager);
 
     const doctor = await repository.findOne({
+      lock: payload.lockForUpdate ? { mode: 'pessimistic_write' } : undefined,
       where: {
         id: payload.id,
         ...(payload.status && {
