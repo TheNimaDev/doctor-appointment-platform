@@ -1,7 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { TimeSlot } from '@/modules/time-slot/entities';
 import { TimeSlotStatus } from '@/modules/time-slot/enums';
-import { DoctorScheduleResponse } from './doctor-schedule.types';
 
 /** TimeSlot without relation data or internal hold ownership. */
 export type SafeTimeSlot = Omit<TimeSlot, 'schedule' | 'appointments' | 'holdAppointmentId'>;
@@ -16,49 +15,34 @@ export interface TimeSlotsResponse {
   timeSlots: SafeTimeSlot[];
 }
 
-/** Parameters for creating a new time slot. */
-export interface CreateTimeSlotPayload {
-  scheduleId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  status?: TimeSlotStatus;
-  manager?: EntityManager;
-}
-
-/** Parameters for generating time slots. */
-export interface GenerateTimeSlotsPayload extends DoctorScheduleResponse {
-  date: string;
-}
-
 /** Parameters for ensuring time slots. */
 export interface EnsureTimeSlotsPayload {
   doctorId: string;
   startDate: string;
   endDate: string;
-  manager?: EntityManager;
 }
+
+type TimeSlotReadFilter =
+  | { publicAvailability: true; status?: never }
+  | { publicAvailability?: false; status?: TimeSlotStatus };
 
 /** Parameters for getting a time slot by ID. */
-export interface GetTimeSlotByIdPayload {
+export type GetTimeSlotByIdPayload = TimeSlotReadFilter & {
   id: string;
-  status?: TimeSlotStatus;
   manager?: EntityManager;
-}
+};
 
 /** Parameters for finding time slots by clinic and doctor. */
-export interface FindTimeSlotsByClinicAndDoctorPayload {
+export type FindTimeSlotsByClinicAndDoctorPayload = TimeSlotReadFilter & {
   doctorId: string;
   clinicId: string;
   date?: string;
-  status?: TimeSlotStatus;
   manager?: EntityManager;
-}
+};
 
 /** Parameters for finding all time slots by clinic or doctor. */
-export type FindTimeSlotsByClinicOrDoctorPayload = TimeSlotIdentifier & {
+export type FindTimeSlotsByClinicOrDoctorPayload = TimeSlotIdentifier & TimeSlotReadFilter & {
   date?: string;
-  status?: TimeSlotStatus;
   manager?: EntityManager;
 };
 

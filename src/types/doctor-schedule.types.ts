@@ -15,25 +15,27 @@ export interface DoctorSchedulesResponse {
   doctorSchedules: SafeDoctorSchedule[];
 }
 
+export interface DoctorScheduleWriteOptions {
+  manager?: EntityManager;
+}
+
 /** Parameters for creating a doctor schedule. */
-export type CreateDoctorSchedulePayload = {
+export type CreateDoctorSchedulePayload = DoctorScheduleWriteOptions & {
   doctorId: string;
   clinicId: string;
   dayOfWeek: DayOfWeek;
   startTime: string;
   endTime: string;
   slotDuration: number;
-  manager?: EntityManager;
 };
 
 /** Parameters for updating a doctor schedule. */
-export type UpdateDoctorSchedulePayload = {
+export type UpdateDoctorSchedulePayload = DoctorScheduleWriteOptions & {
   id: string;
   dayOfWeek?: DayOfWeek;
   startTime?: string;
   endTime?: string;
   slotDuration?: number;
-  manager?: EntityManager;
 };
 
 /** Parameters for finding a doctor active schedule by ID. */
@@ -87,16 +89,14 @@ export type FindDoctorClinicSchedulesPayload = {
 };
 
 /** Parameters for updating a doctor schedule status. */
-export type UpdateDoctorScheduleStatusPayload = {
+export type UpdateDoctorScheduleStatusPayload = DoctorScheduleWriteOptions & {
   id: string;
   status: ScheduleStatus;
-  manager?: EntityManager;
 };
 
 /** Parameters for deleting a doctor schedule. */
-export type DeleteDoctorSchedulePayload = {
+export type DeleteDoctorSchedulePayload = DoctorScheduleWriteOptions & {
   id: string;
-  manager?: EntityManager;
 };
 
 /** Parameters for finding all doctor schedules. */

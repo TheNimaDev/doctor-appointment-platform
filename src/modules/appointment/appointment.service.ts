@@ -34,6 +34,7 @@ import { PaymentService } from '../payment/payment.service';
 import { PaymentStatus } from '../payment/enums';
 import { DoctorScheduleService } from '../doctor-schedule/doctor-schedule.service';
 import { DoctorClinicService } from '../doctor-clinic/doctor-clinic.service';
+import { matchesScheduleSlot } from '@/modules/doctor-schedule/utils/schedule-intervals';
 
 @Injectable()
 export class AppointmentService {
@@ -196,6 +197,13 @@ export class AppointmentService {
         if (timeSlot.scheduleId !== currentSchedule.id) {
           throw new ConflictException({
             message: 'The time slot schedule changed during reservation.',
+            error: 'Time Slot Schedule Changed',
+          } satisfies BaseException);
+        }
+
+        if (!matchesScheduleSlot(currentSchedule, timeSlot)) {
+          throw new ConflictException({
+            message: 'The time slot no longer matches the current schedule.',
             error: 'Time Slot Schedule Changed',
           } satisfies BaseException);
         }

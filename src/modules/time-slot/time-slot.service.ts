@@ -8,9 +8,7 @@ import {
   BaseException,
   TimeSlotResponse,
   TimeSlotsResponse,
-  GenerateTimeSlotsPayload,
   EnsureTimeSlotsPayload,
-  CreateTimeSlotPayload,
   FindTimeSlotsByClinicOrDoctorPayload,
   FindTimeSlotsByClinicAndDoctorPayload,
   GetTimeSlotByIdPayload,
@@ -20,22 +18,25 @@ import {
   DeleteTimeSlotPayload,
 } from '@/types';
 import {
-  addDays,
   checkDatabaseError,
   combineDateAndTime,
-  getDayOfWeek,
   getServerDate,
   getServerDateTime,
   getServerTime,
   isDateTimeExpired,
-  minutesToTime,
-  timeToMinutes,
 } from '@/lib';
 import { DatabaseService } from '@/modules/database/database.service';
 import { DoctorService } from '@/modules/doctor/doctor.service';
 import { DoctorClinicService } from '@/modules/doctor-clinic/doctor-clinic.service';
 import { ClinicService } from '@/modules/clinic/clinic.service';
 import { DoctorScheduleService } from '@/modules/doctor-schedule/doctor-schedule.service';
+import { DoctorStatus } from '@/modules/doctor/enums';
+import { ClinicStatus } from '@/modules/clinic/enums';
+import { lockSchedule } from '@/modules/doctor-schedule/utils/schedule-locks';
+import { matchesScheduleSlot } from '@/modules/doctor-schedule/utils/schedule-intervals';
+import { reconcileScheduleSlots } from './utils/schedule-slots';
+
+const availabilityRelations = { schedule: { doctorClinic: { doctor: true, clinic: true } } };
 
 @Injectable()
 export class TimeSlotService {
@@ -61,115 +62,34 @@ export class TimeSlotService {
   }
 
   /**
-   * Generate time slots for a specific date.
-   */
-  private generateSlots(payload: GenerateTimeSlotsPayload) {
-    const { date, doctorSchedule: schedule } = payload;
-
-    const slots: Array<{
-      date: string;
-      startTime: string;
-      endTime: string;
-    }> = [];
-
-    let currentMinutes = timeToMinutes(schedule.startTime);
-
-    const endMinutes = timeToMinutes(schedule.endTime);
-
-    while (currentMinutes + schedule.slotDuration <= endMinutes) {
-      const slotStart = minutesToTime(currentMinutes);
-
-      const slotEnd = minutesToTime(currentMinutes + schedule.slotDuration);
-
-      slots.push({
-        date,
-        startTime: slotStart,
-        endTime: slotEnd,
-      });
-
-      currentMinutes += schedule.slotDuration;
-    }
-
-    return slots;
-  }
-
-  /**
-   * Create a new time slot.
-   */
-  async createTimeSlot(payload: CreateTimeSlotPayload): Promise<TimeSlotResponse> {
-    const repository = this.getRepository(payload.manager);
-
-    try {
-      const timeSlot = repository.create({
-        ...payload,
-        status: payload.status ?? TimeSlotStatus.AVAILABLE,
-      });
-
-      const savedTimeSlot = await repository.save(timeSlot);
-
-      return {
-        timeSlot: savedTimeSlot,
-      };
-    } catch (error) {
-      checkDatabaseError({
-        e: error as Error,
-        mainResource: 'TimeSlot',
-      });
-    }
-  }
-
-  /**
-   * Ensure time slots exist for the doctor.
+   * Ensure time slots exist for the doctor, with a separate transaction for each schedule.
    */
   async ensureSlots(payload: EnsureTimeSlotsPayload): Promise<void> {
-    const repository = this.getRepository(payload.manager);
-
-    const { doctorSchedules } = await this.doctorScheduleService.findActiveByDoctor({
-      doctorId: payload.doctorId,
-    });
-
-    let currentDate = payload.startDate;
-
-    while (currentDate <= payload.endDate) {
-      const currentDateTime = combineDateAndTime(currentDate, '00:00:00');
-
-      const dayOfWeek = getDayOfWeek(currentDateTime);
-
-      const matchingSchedules = doctorSchedules.filter((schedule) => schedule.dayOfWeek === dayOfWeek);
-
-      for (const schedule of matchingSchedules) {
-        const existingSlots = await repository.find({
-          where: {
-            scheduleId: schedule.id,
-            date: currentDate,
-          },
-        });
-
-        const existingStartTimes = new Set(existingSlots.map((slot) => slot.startTime));
-
-        const slots = this.generateSlots({
-          date: currentDate,
-          doctorSchedule: schedule,
-        });
-
-        for (const slot of slots) {
-          if (existingStartTimes.has(slot.startTime)) {
-            continue;
-          }
-
-          await this.createTimeSlot({
-            scheduleId: schedule.id,
-            date: slot.date,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            status: TimeSlotStatus.AVAILABLE,
-            manager: payload.manager,
-          });
-        }
-      }
-
-      currentDate = addDays(currentDate, 1);
+    const { doctorSchedules } = await this.doctorScheduleService.findActiveByDoctor({ doctorId: payload.doctorId });
+    for (const { id } of doctorSchedules) {
+      await this.databaseService.dataSource.transaction('READ COMMITTED', async (manager) => {
+        const { parentsActive, schedule } = await lockSchedule(manager, id);
+        await reconcileScheduleSlots(manager, schedule, parentsActive, payload);
+      });
     }
+  }
+
+  private isPubliclyAvailable(slot: TimeSlot): boolean {
+    const schedule = slot.schedule;
+    const link = schedule?.doctorClinic;
+    return (
+      link?.doctor?.status === DoctorStatus.ACTIVE &&
+      link.clinic?.status === ClinicStatus.ACTIVE &&
+      !isDateTimeExpired(slot.date, slot.startTime) &&
+      matchesScheduleSlot(schedule, slot)
+    );
+  }
+
+  private filterPublicSlots(slots: TimeSlot[], publicAvailability?: boolean): TimeSlotsResponse {
+    if (!publicAvailability) return { timeSlots: slots };
+    return {
+      timeSlots: slots.filter((slot) => this.isPubliclyAvailable(slot)).map(({ schedule: _schedule, ...slot }) => slot),
+    };
   }
 
   /**
@@ -177,26 +97,25 @@ export class TimeSlotService {
    */
   async getById(payload: GetTimeSlotByIdPayload): Promise<TimeSlotResponse> {
     const repository = this.getRepository(payload.manager);
+    const status = payload.publicAvailability ? TimeSlotStatus.AVAILABLE : payload.status;
 
     const timeSlot = await repository.findOne({
+      relations: payload.publicAvailability ? availabilityRelations : undefined,
       where: {
         id: payload.id,
-        ...(payload.status && {
-          status: payload.status,
-        }),
+        ...(status && { status }),
       },
     });
 
-    if (!timeSlot) {
+    if (!timeSlot || (payload.publicAvailability && !this.isPubliclyAvailable(timeSlot))) {
       throw new NotFoundException({
         message: 'Time slot not found in database.',
         error: 'Time Slot Not Found',
       } as BaseException);
     }
 
-    return {
-      timeSlot,
-    };
+    const { schedule: _schedule, ...response } = timeSlot;
+    return { timeSlot: response };
   }
 
   /**
@@ -204,6 +123,7 @@ export class TimeSlotService {
    */
   async findByClinicAndDoctor(payload: FindTimeSlotsByClinicAndDoctorPayload): Promise<TimeSlotsResponse> {
     const repository = this.getRepository(payload.manager);
+    const status = payload.publicAvailability ? TimeSlotStatus.AVAILABLE : payload.status;
 
     const { doctorClinic } = await this.doctorClinicService.findByDoctorAndClinic({
       clinicId: payload.clinicId,
@@ -212,6 +132,7 @@ export class TimeSlotService {
     });
 
     const timeSlots = await repository.find({
+      relations: payload.publicAvailability ? availabilityRelations : undefined,
       where: {
         schedule: {
           doctorClinicId: doctorClinic.id,
@@ -219,9 +140,7 @@ export class TimeSlotService {
         ...(payload.date && {
           date: payload.date,
         }),
-        ...(payload.status && {
-          status: payload.status,
-        }),
+        ...(status && { status }),
       },
       order: {
         date: 'ASC',
@@ -229,9 +148,7 @@ export class TimeSlotService {
       },
     });
 
-    return {
-      timeSlots,
-    };
+    return this.filterPublicSlots(timeSlots, payload.publicAvailability);
   }
 
   /**
@@ -239,6 +156,7 @@ export class TimeSlotService {
    */
   async findByClinicOrDoctor(payload: FindTimeSlotsByClinicOrDoctorPayload): Promise<TimeSlotsResponse> {
     const repository = this.getRepository(payload.manager);
+    const status = payload.publicAvailability ? TimeSlotStatus.AVAILABLE : payload.status;
 
     if (payload.doctorId) {
       await this.doctorService.findById({
@@ -253,6 +171,7 @@ export class TimeSlotService {
     }
 
     const timeSlots = await repository.find({
+      relations: payload.publicAvailability ? availabilityRelations : undefined,
       where: {
         schedule: {
           doctorClinic: {
@@ -267,9 +186,7 @@ export class TimeSlotService {
         ...(payload.date && {
           date: payload.date,
         }),
-        ...(payload.status && {
-          status: payload.status,
-        }),
+        ...(status && { status }),
       },
       order: {
         date: 'ASC',
@@ -277,9 +194,7 @@ export class TimeSlotService {
       },
     });
 
-    return {
-      timeSlots,
-    };
+    return this.filterPublicSlots(timeSlots, payload.publicAvailability);
   }
 
   /**

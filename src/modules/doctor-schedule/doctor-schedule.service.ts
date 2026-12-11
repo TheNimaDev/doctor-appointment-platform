@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { DoctorSchedule } from './entities';
@@ -8,6 +8,7 @@ import {
   CreateDoctorSchedulePayload,
   DeleteDoctorSchedulePayload,
   DoctorScheduleResponse,
+  DoctorScheduleWriteOptions,
   DoctorSchedulesResponse,
   FindActiveClinicSchedulesPayload,
   FindActiveDoctorClinicSchedulesPayload,
@@ -25,6 +26,9 @@ import { DoctorClinicService } from '@/modules/doctor-clinic/doctor-clinic.servi
 import { DoctorService } from '@/modules/doctor/doctor.service';
 import { ClinicService } from '@/modules/clinic/clinic.service';
 import { ScheduleStatus } from './enums';
+import { SLOT_DURATION_MINUTES } from './constants/doctor-schedule.constants';
+import { lockSchedule, lockScheduleParents } from './utils/schedule-locks';
+import { reconcileScheduleSlots } from '@/modules/time-slot/utils/schedule-slots';
 
 @Injectable()
 export class DoctorScheduleService {
@@ -52,9 +56,10 @@ export class DoctorScheduleService {
     endTime,
     slotDuration,
   }: Pick<DoctorSchedule, 'startTime' | 'endTime' | 'slotDuration'>): void {
-    if (!Number.isInteger(slotDuration) || slotDuration < 1 || slotDuration > 240) {
+    const { min, max } = SLOT_DURATION_MINUTES;
+    if (!Number.isInteger(slotDuration) || slotDuration < min || slotDuration > max) {
       throw new BadRequestException({
-        message: 'Slot duration must be an integer between 1 and 240 minutes.',
+        message: `Slot duration must be an integer between ${min} and ${max} minutes.`,
         error: 'Invalid Slot Duration',
       } satisfies BaseException);
     }
@@ -78,31 +83,38 @@ export class DoctorScheduleService {
 
   /**
    * Create a new doctor schedule.
+   * Invalid schedule times return 400 before the caller's manager is checked.
+   * With valid input, an active caller transaction returns 409. Otherwise, starts a READ COMMITTED transaction.
    */
   async createDoctorSchedule(payload: CreateDoctorSchedulePayload): Promise<DoctorScheduleResponse> {
-    const repository = this.getRepository(payload.manager);
     this.validateScheduleTime(payload);
 
     try {
-      const { doctorClinic } = await this.doctorClinicService.findByDoctorAndClinic({
-        clinicId: payload.clinicId,
-        doctorId: payload.doctorId,
-        manager: payload.manager,
+      return await this.inScheduleTransaction(payload.manager, async (manager) => {
+        const { doctorClinic } = await this.doctorClinicService.findByDoctorAndClinic({
+          clinicId: payload.clinicId,
+          doctorId: payload.doctorId,
+          manager,
+        });
+        const { parentsActive, link } = await lockScheduleParents(manager, doctorClinic);
+        if (link.deletedAt) {
+          throw new NotFoundException({
+            message: 'Doctor clinic relationship not found.',
+            error: 'Doctor Clinic Not Found',
+          } satisfies BaseException);
+        }
+        const repository = this.getRepository(manager);
+        const schedule = repository.create({
+          doctorClinicId: link.id,
+          dayOfWeek: payload.dayOfWeek,
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          slotDuration: payload.slotDuration,
+        });
+        const doctorSchedule = await repository.save(schedule);
+        await reconcileScheduleSlots(manager, doctorSchedule, parentsActive);
+        return { doctorSchedule };
       });
-
-      const schedule = repository.create({
-        doctorClinicId: doctorClinic.id,
-        dayOfWeek: payload.dayOfWeek,
-        startTime: payload.startTime,
-        endTime: payload.endTime,
-        slotDuration: payload.slotDuration,
-      });
-
-      const savedSchedule = await repository.save(schedule);
-
-      return {
-        doctorSchedule: savedSchedule,
-      };
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
@@ -113,6 +125,38 @@ export class DoctorScheduleService {
         mainResource: 'DoctorSchedule',
         conflictField: ['doctorClinicId', 'dayOfWeek', 'startTime', 'endTime'],
       });
+    }
+  }
+
+  private inScheduleTransaction<T>(manager: EntityManager | undefined, run: (manager: EntityManager) => Promise<T>) {
+    if (manager?.queryRunner?.isTransactionActive) {
+      throw new ConflictException({
+        message: 'Schedule changes must start their own transaction.',
+        error: 'Schedule Transaction Already Active',
+      } satisfies BaseException);
+    }
+    return (manager ?? this.doctorScheduleRepository.manager).transaction('READ COMMITTED', run);
+  }
+
+  private async changeSchedule(
+    payload: DoctorScheduleWriteOptions & { id: string },
+    change: (schedule: DoctorSchedule, manager: EntityManager) => Promise<DoctorSchedule>,
+  ): Promise<DoctorScheduleResponse> {
+    try {
+      return await this.inScheduleTransaction(payload.manager, async (manager) => {
+        const { schedule, parentsActive } = await lockSchedule(manager, payload.id);
+        if (schedule.deletedAt) {
+          throw new NotFoundException({
+            message: 'Doctor schedule not found in database.',
+            error: 'Doctor Schedule Not Found',
+          } satisfies BaseException);
+        }
+        const doctorSchedule = await change(schedule, manager);
+        await reconcileScheduleSlots(manager, doctorSchedule, parentsActive);
+        return { doctorSchedule };
+      });
+    } catch (e) {
+      checkDatabaseError({ e: e as Error, mainResource: 'DoctorSchedule' });
     }
   }
 
@@ -335,108 +379,44 @@ export class DoctorScheduleService {
 
   /**
    * Update a doctor schedule.
+   * An active caller transaction returns 409 before the merged values are validated.
+   * Invalid merged values return 400 inside the new READ COMMITTED transaction.
    */
   async updateDoctorSchedule(payload: UpdateDoctorSchedulePayload): Promise<DoctorScheduleResponse> {
-    const repository = this.getRepository(payload.manager);
-
-    try {
-      const doctorSchedule = await repository.preload({
-        id: payload.id,
-        ...(payload.dayOfWeek !== undefined && {
-          dayOfWeek: payload.dayOfWeek,
-        }),
-        ...(payload.startTime !== undefined && {
-          startTime: payload.startTime,
-        }),
-        ...(payload.endTime !== undefined && {
-          endTime: payload.endTime,
-        }),
-        ...(payload.slotDuration !== undefined && {
-          slotDuration: payload.slotDuration,
-        }),
-      });
-
-      if (!doctorSchedule) {
-        throw new NotFoundException({
-          message: 'Doctor schedule not found in database.',
-          error: 'Doctor Schedule Not Found',
-        } as BaseException);
-      }
-
-      this.validateScheduleTime(doctorSchedule);
-      const updatedSchedule = await repository.save(doctorSchedule);
-
-      return {
-        doctorSchedule: updatedSchedule,
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-
-      checkDatabaseError({
-        e: error as Error,
-        mainResource: 'DoctorSchedule',
-      });
-    }
+    return this.changeSchedule(payload, (schedule, manager) => {
+      if (payload.dayOfWeek !== undefined) schedule.dayOfWeek = payload.dayOfWeek;
+      if (payload.startTime !== undefined) schedule.startTime = payload.startTime;
+      if (payload.endTime !== undefined) schedule.endTime = payload.endTime;
+      if (payload.slotDuration !== undefined) schedule.slotDuration = payload.slotDuration;
+      this.validateScheduleTime(schedule);
+      return this.getRepository(manager).save(schedule);
+    });
   }
 
   /**
    * Update a doctor schedule's status.
+   * An active caller transaction returns 409 before any activation validation.
+   * Activation validates the saved schedule in the new READ COMMITTED transaction and returns 400 for invalid times.
    */
   async updateDoctorScheduleStatus(payload: UpdateDoctorScheduleStatusPayload): Promise<DoctorScheduleResponse> {
-    const repository = this.getRepository(payload.manager);
-
-    try {
-      const doctorSchedule = await repository.preload({
-        id: payload.id,
-        status: payload.status,
-      });
-
-      if (!doctorSchedule) {
-        throw new NotFoundException({
-          message: 'Doctor schedule not found in database.',
-          error: 'Doctor Schedule Not Found',
-        } as BaseException);
-      }
-
-      const updatedSchedule = await repository.save(doctorSchedule);
-
-      return {
-        doctorSchedule: updatedSchedule,
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-
-      checkDatabaseError({
-        e: error as Error,
-        mainResource: 'DoctorSchedule',
-      });
-    }
+    return this.changeSchedule(payload, (schedule, manager) => {
+      if (payload.status === ScheduleStatus.ACTIVE) this.validateScheduleTime(schedule);
+      schedule.status = payload.status;
+      return this.getRepository(manager).save(schedule);
+    });
   }
 
   /**
    * Soft-delete a doctor schedule.
+   * An active caller transaction returns 409. Otherwise, starts a READ COMMITTED transaction.
+   * The schedule times are not validated for deletion.
    */
   async deleteDoctorSchedule(payload: DeleteDoctorSchedulePayload): Promise<void> {
-    const repository = this.getRepository(payload.manager);
-
-    const doctorSchedule = await repository.findOne({
-      where: {
-        id: payload.id,
-      },
+    await this.changeSchedule(payload, async (schedule, manager) => {
+      await this.getRepository(manager).softDelete(schedule.id);
+      schedule.deletedAt = new Date();
+      return schedule;
     });
-
-    if (!doctorSchedule) {
-      throw new NotFoundException({
-        message: 'Doctor schedule not found in database.',
-        error: 'Doctor Schedule Not Found',
-      } as BaseException);
-    }
-
-    await repository.softRemove(doctorSchedule);
   }
 
   /**
