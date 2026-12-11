@@ -8,6 +8,7 @@ import {
   DeleteUserPayload,
   FindUserByEmailPayload,
   GetUserByIdPayload,
+  RolesAndPermissions,
   UpdateEmailPayload,
   UpdatePasswordPayload,
   UpdateProfilePayload,
@@ -17,7 +18,7 @@ import {
   UserWithPasswordResponse,
 } from '@/types';
 
-import { checkDatabaseError, compareSecret, getSafeUser, hashSecret } from '@/lib';
+import { checkDatabaseError, compareSecret, formatUserResponse, getSafeUser, hashSecret } from '@/lib';
 import { DatabaseService } from '@/modules/database/database.service';
 import { SessionService } from '@/modules/session/session.service';
 import { RefreshTokenService } from '@/modules/refresh-token/refresh-token.service';
@@ -116,20 +117,14 @@ export class UserService {
   async getById(payload: GetUserByIdPayload): Promise<UserResponse> {
     const repository = this.getRepository(payload.manager);
 
-    const user = await repository.findOne({
-      where: {
-        id: payload.id,
-      },
-      relations: {
-        userRoles: {
-          role: {
-            rolePermissions: {
-              permission: true,
-            },
-          },
-        },
-      },
-    });
+    const user = await repository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.userRoles', 'userRole')
+      .leftJoinAndSelect('userRole.role', 'role')
+      .leftJoinAndSelect('role.rolePermissions', 'rolePermission')
+      .leftJoinAndSelect('rolePermission.permission', 'permission')
+      .where('user.id = :id', { id: payload.id })
+      .getOne();
 
     if (!user) {
       throw new NotFoundException({
@@ -139,6 +134,22 @@ export class UserService {
     }
 
     return getSafeUser(user as UserRoleIncludeType);
+  }
+
+  /**
+   * Get profile fields using the authorization already loaded for the request.
+   */
+  async getProfile(userId: string, access: RolesAndPermissions): Promise<UserResponse> {
+    const user = await this.userRepository.findOneBy({ id: userId });
+
+    if (!user) {
+      throw new NotFoundException({
+        message: 'User not found in database.',
+        error: 'User Not Found',
+      } as BaseException);
+    }
+
+    return formatUserResponse(user, access);
   }
 
   /**

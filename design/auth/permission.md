@@ -410,15 +410,11 @@ JWT Guard
 
 ↓
 
-Get Current User
+Validate Session and match its userId to the JWT subject
 
 ↓
 
-Load Roles
-
-↓
-
-Load Permissions
+Load current roles and permissions from the database into request.user
 
 ↓
 
@@ -428,6 +424,8 @@ Permission Guard
 
 Allow / Deny
 ```
+
+در هر درخواست محافظت‌شده، AccessTokenGuard نقش‌ها و مجوزهای جاری را یک‌بار از دیتابیس می‌خواند. Guardهای مجوز، مالکیت و Context از همین داده استفاده می‌کنند. پس از Commit تغییر نقش یا مجوز، درخواست بعدی که این داده را می‌خواند با اختیارات جدید ارزیابی می‌شود، حتی اگر Access Token قبلاً صادر شده باشد. این بررسی چرخهٔ Refresh یا ابطال نشست را تغییر نمی‌دهد.
 
 Example:
 

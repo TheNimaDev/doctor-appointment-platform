@@ -4,12 +4,14 @@ import { AuthGuard } from '@nestjs/passport';
 import type { AccessRequest, BaseException, UserAccess } from '@/types';
 import { IS_PUBLIC_KEY } from '@/common';
 import { SessionService } from '@/modules/session/session.service';
+import { UserService } from '@/modules/user/user.service';
 
 @Injectable()
 export class AccessTokenGuard extends AuthGuard('jwt') implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly sessionService: SessionService,
+    private readonly userService: UserService,
   ) {
     super();
   }
@@ -31,9 +33,19 @@ export class AccessTokenGuard extends AuthGuard('jwt') implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<AccessRequest>();
-    const { sessionId } = request.user;
+    const { sessionId, userId } = request.user;
+    const { session } = await this.sessionService.getById({ id: sessionId });
 
-    await this.sessionService.getById({ id: sessionId });
+    if (session.userId !== userId) {
+      throw new UnauthorizedException({
+        message: 'Invalid or expired access token',
+        error: 'Invalid Access Token',
+      } satisfies BaseException);
+    }
+
+    const { user } = await this.userService.getById({ id: userId });
+    request.user.roles = user.roles;
+    request.user.permissions = user.permissions;
 
     return true;
   }

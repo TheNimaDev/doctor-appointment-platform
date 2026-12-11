@@ -20,9 +20,8 @@ export class UserController {
   @Get('me')
   @UserDecorator.GetMeDecorators()
   async getMe(@Req() req: AccessRequest): Promise<ApiResponse<UserResponse>> {
-    const data = await this.userService.getById({
-      id: req.user.userId,
-    });
+    const { userId, roles, permissions } = req.user;
+    const data = await this.userService.getProfile(userId, { roles, permissions });
 
     return {
       message: 'User retrieved successfully.',

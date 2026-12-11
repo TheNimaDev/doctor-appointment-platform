@@ -1,15 +1,16 @@
-import { RolesAndPermissions, UserResponse, UserRoleIncludeType } from "@/types";
+import type { RolesAndPermissions, SafeUser, UserResponse, UserRoleIncludeType } from '@/types';
 
 /**
  * Extract roles and permissions from user relations.
  */
 export function getRolesAndPermissions(user: UserRoleIncludeType): RolesAndPermissions {
-  const roles = user.userRoles.map((userRole) => userRole.role.name);
+  const activeRoles = user.userRoles.flatMap(({ role }) => (role ? [role] : []));
+  const roles = activeRoles.map(({ name }) => name);
 
   const permissions = [
     ...new Set(
-      user.userRoles.flatMap((userRole) =>
-        userRole.role.rolePermissions.map((rolePermission) => rolePermission.permission.name),
+      activeRoles.flatMap(({ rolePermissions }) =>
+        rolePermissions.flatMap(({ permission }) => (permission ? [permission.name] : [])),
       ),
     ),
   ];
@@ -24,8 +25,10 @@ export function getRolesAndPermissions(user: UserRoleIncludeType): RolesAndPermi
  * Get safe user data for API response.
  */
 export function getSafeUser(user: UserRoleIncludeType): UserResponse {
-  const { roles, permissions } = getRolesAndPermissions(user);
+  return formatUserResponse(user, getRolesAndPermissions(user));
+}
 
+export function formatUserResponse(user: SafeUser, { roles, permissions }: RolesAndPermissions): UserResponse {
   return {
     user: {
       id: user.id,
