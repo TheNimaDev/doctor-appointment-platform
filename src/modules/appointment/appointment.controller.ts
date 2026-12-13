@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { AppointmentService } from './appointment.service';
 import * as AppointmentDecorator from './decorators';
 import type {
@@ -10,7 +10,7 @@ import type {
   OwnershipRequest,
   SafeAppointment,
 } from '@/types';
-import { CancelAppointmentDto, ReserveAppointmentDto } from './dto';
+import { CancelAppointmentDto, FindAppointmentDto, ReserveAppointmentDto } from './dto';
 import { AppointmentStatus } from './enums';
 
 @Controller('appointments')
@@ -42,8 +42,10 @@ export class AppointmentController {
    */
   @Get('all')
   @AppointmentDecorator.FindAppointmentsDecorators()
-  async findAll(): Promise<ApiResponse<AppointmentsResponse>> {
-    const data = await this.appointmentService.findAll({});
+  async findAll(@Query() findAppointmentDto: FindAppointmentDto): Promise<ApiResponse<AppointmentsResponse>> {
+    const data = await this.appointmentService.findAll({
+      ...findAppointmentDto,
+    });
 
     return {
       message: 'Appointments retrieved successfully.',

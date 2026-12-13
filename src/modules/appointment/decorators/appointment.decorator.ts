@@ -8,15 +8,18 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { Context, Permission, PERMISSIONS } from '@/common';
 import * as AppointmentRes from '../res';
 import * as AppointmentDto from '../dto';
+import { AppointmentStatus } from '../enums';
 
 export const FindAppointmentsDecorators = () => {
   return applyDecorators(
     HttpCode(HttpStatus.OK),
     ApiBearerAuth('accessToken'),
+    ApiQuery({ name: 'status', required: false, enum: AppointmentStatus }),
     ApiOkResponse({
       type: AppointmentRes.FindAppointmentsResponse,
     }),

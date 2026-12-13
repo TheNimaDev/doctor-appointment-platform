@@ -97,12 +97,8 @@ export class AppointmentService {
   async findAll(payload: FindAppointmentsPayload): Promise<AppointmentsResponse> {
     const repository = this.getRepository(payload.manager);
 
-    const status = payload?.status ? payload.status : AppointmentStatus.PENDING;
-
     const appointments = await repository.find({
-      where: {
-        status,
-      },
+      ...(payload.status && { where: { status: payload.status } }),
       order: {
         createdAt: 'DESC',
       },
