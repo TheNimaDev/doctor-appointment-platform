@@ -10,6 +10,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
 import * as TransactionRes from '../res';
@@ -38,7 +39,7 @@ export const CreateTransactionDecorators = () => {
   return applyDecorators(
     HttpCode(HttpStatus.CREATED),
     ApiBearerAuth('accessToken'),
-    ApiQuery({
+    ApiParam({
       name: 'paymentId',
       description: 'Payment ID',
       type: String,

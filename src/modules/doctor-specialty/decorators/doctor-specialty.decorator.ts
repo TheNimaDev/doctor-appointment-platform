@@ -62,8 +62,8 @@ export const SetDoctorSpecialtyPrimaryDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('doctor'),
     ApiParam({
-      name: 'specialtyId',
-      description: 'Specialty ID',
+      name: 'id',
+      description: 'Doctor-specialty relation ID',
       type: String,
       format: 'uuid',
       example: '2b4d7e9a-1c3f-4b5d-8e7f-9a1b2c3d4e5f',
@@ -83,8 +83,8 @@ export const RemoveDoctorSpecialtyDecorators = () => {
     HttpCode(HttpStatus.OK),
     ApiBearerAuth('accessToken'),
     ApiParam({
-      name: 'specialtyId',
-      description: 'Specialty ID',
+      name: 'id',
+      description: 'Doctor-specialty relation ID',
       type: String,
       format: 'uuid',
       example: '2b4d7e9a-1c3f-4b5d-8e7f-9a1b2c3d4e5f',

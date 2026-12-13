@@ -116,8 +116,8 @@ export const DeleteDoctorClinicDecorators = () => {
     HttpCode(HttpStatus.OK),
     ApiBearerAuth('accessToken'),
     ApiParam({
-      name: 'doctorId',
-      description: 'Doctor ID',
+      name: 'id',
+      description: 'Doctor-clinic relation ID',
       type: String,
       format: 'uuid',
       example: '4c6e8f1a-3d5b-4f7c-9a2e-1b3d5f7c9e0a',

@@ -147,7 +147,7 @@ export const FindMyDoctorScheduleDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('doctor'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -211,7 +211,7 @@ export const FindDoctorScheduleByClinicOwnerDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('clinic'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -236,7 +236,7 @@ export const FindDoctorScheduleDecorators = () => {
     HttpCode(HttpStatus.OK),
     Public(),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -283,7 +283,7 @@ export const UpdateMyDoctorScheduleDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('doctor'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -315,7 +315,7 @@ export const UpdateDoctorScheduleDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('clinic'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -347,7 +347,7 @@ export const UpdateMyDoctorScheduleStatusDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('doctor'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -379,7 +379,7 @@ export const UpdateDoctorScheduleStatusDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('clinic'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -411,7 +411,7 @@ export const DeleteMyDoctorScheduleDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('doctor'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
@@ -437,7 +437,7 @@ export const DeleteDoctorScheduleDecorators = () => {
     ApiBearerAuth('accessToken'),
     Context('clinic'),
     ApiParam({
-      name: 'scheduleId',
+      name: 'id',
       description: 'Doctor schedule ID',
       type: String,
       format: 'uuid',
