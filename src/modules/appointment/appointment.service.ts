@@ -7,6 +7,7 @@ import {
   BaseException,
   FindAppointmentByIdPayload,
   FindAppointmentsPayload,
+  AppointmentReservationResponse,
   AppointmentResponse,
   AppointmentsResponse,
   ReserveAppointmentPayload,
@@ -139,7 +140,7 @@ export class AppointmentService {
   /**
    * Reserve an appointment.
    */
-  async reserveAppointment(payload: ReserveAppointmentPayload): Promise<AppointmentResponse> {
+  async reserveAppointment(payload: ReserveAppointmentPayload): Promise<AppointmentReservationResponse> {
     try {
       return await this.databaseService.dataSource.transaction('READ COMMITTED', async (manager) => {
         const repository = this.getRepository(manager);
@@ -253,13 +254,13 @@ export class AppointmentService {
           manager,
         });
 
-        await this.paymentService.create({
+        const { payment } = await this.paymentService.create({
           appointmentId: savedAppointment.id,
           amount: doctor.consultationFee,
           manager,
         });
 
-        return { appointment: savedAppointment };
+        return { appointment: savedAppointment, paymentId: payment.id };
       });
     } catch (error) {
       if (error instanceof BadRequestException) {

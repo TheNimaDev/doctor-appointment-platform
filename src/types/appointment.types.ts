@@ -10,6 +10,10 @@ export interface AppointmentResponse {
   appointment: SafeAppointment;
 }
 
+export interface AppointmentReservationResponse extends AppointmentResponse {
+  paymentId: string;
+}
+
 /** Multiple Appointments API response. */
 export interface AppointmentsResponse {
   appointments: SafeAppointment[];

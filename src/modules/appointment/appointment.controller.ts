@@ -3,6 +3,7 @@ import { AppointmentService } from './appointment.service';
 import * as AppointmentDecorator from './decorators';
 import type {
   ApiResponse,
+  AppointmentReservationResponse,
   AppointmentResponse,
   AppointmentsResponse,
   AccessRequest,
@@ -24,7 +25,7 @@ export class AppointmentController {
   async reserveAppointment(
     @Req() req: AccessRequest,
     @Body() reserveAppointmentDto: ReserveAppointmentDto,
-  ): Promise<ApiResponse<AppointmentResponse>> {
+  ): Promise<ApiResponse<AppointmentReservationResponse>> {
     const data = await this.appointmentService.reserveAppointment({
       patientId: req.patient!.id,
       ...reserveAppointmentDto,
