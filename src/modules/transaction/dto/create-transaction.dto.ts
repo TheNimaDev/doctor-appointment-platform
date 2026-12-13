@@ -1,8 +1,6 @@
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { Equals } from 'class-validator';
 
 export class CreateTransactionDto {
-  @IsNotEmpty()
-  @IsString()
-  @MaxLength(50)
-  gateway: string;
+  @Equals('zibal')
+  gateway: 'zibal';
 }

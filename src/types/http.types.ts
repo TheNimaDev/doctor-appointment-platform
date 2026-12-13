@@ -6,6 +6,13 @@ export interface ZibalRequestPayload {
   description?: string;
 }
 
+/** Response to a Zibal payment request. */
+export interface ZibalRequestResponse {
+  result: number;
+  trackId?: number;
+  message?: string;
+}
+
 /** Payload for verifying a Zibal payment. */
 export interface ZibalVerifyPayload {
   merchant: string;

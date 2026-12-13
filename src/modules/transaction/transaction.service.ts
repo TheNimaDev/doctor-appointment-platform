@@ -25,6 +25,7 @@ import type {
   VerifyZibalPaymentPayload,
   ZibalCallbackStatus,
   ZibalRequestPayload,
+  ZibalRequestResponse,
   ZibalVerifyPayload,
 } from '@/types';
 import {
@@ -39,6 +40,10 @@ import { TransactionStatus } from './enums';
 const zibalTimeZone = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Tehran', timeZoneName: 'longOffset' });
 
 type ZibalResult = Record<string, unknown> & { result: number };
+
+function isValidZibalTrackId(trackId: unknown): trackId is string {
+  return typeof trackId === 'string' && /^[1-9]\d{0,15}$/.test(trackId) && Number.isSafeInteger(Number(trackId));
+}
 
 @Injectable()
 export class TransactionService {
@@ -66,7 +71,7 @@ export class TransactionService {
    */
   async verifyZibalPayment(payload: VerifyZibalPaymentPayload): Promise<ZibalCallbackStatus> {
     const { trackId } = payload;
-    if (typeof trackId !== 'string' || !/^[1-9]\d{0,15}$/.test(trackId) || !Number.isSafeInteger(Number(trackId))) {
+    if (!isValidZibalTrackId(trackId)) {
       throw new BadRequestException({
         message: 'Invalid payment tracking ID.',
         error: 'Invalid Payment Tracking ID',
@@ -307,6 +312,13 @@ export class TransactionService {
    * Create a Transaction.
    */
   async createTransaction(payload: CreateTransactionPayload): Promise<TransactionResponse> {
+    if (payload.gateway !== 'zibal') {
+      throw new BadRequestException({
+        message: 'Only the Zibal payment gateway is supported.',
+        error: 'Unsupported Payment Gateway',
+      } satisfies BaseException);
+    }
+
     const repository = this.getRepository(payload.manager);
 
     try {
@@ -315,24 +327,60 @@ export class TransactionService {
         manager: payload.manager,
       });
 
-      const transaction = repository.create({
-        paymentId: payment.id,
-        gateway: payload.gateway,
-        amount: payment.amount,
-      });
+      if (payment.status !== PaymentStatus.PENDING && payment.status !== PaymentStatus.FAILED) {
+        throw new ConflictException({
+          message: 'This payment cannot be paid in its current state.',
+          error: 'Invalid Payment Status',
+        } satisfies BaseException);
+      }
+
+      const amount = Number(payment.amount);
+      if (!/^\d+(?:\.0+)?$/.test(payment.amount) || !Number.isSafeInteger(amount) || amount <= 0) {
+        throw new BadRequestException({
+          message: 'Payment amount must be a positive whole number in rials.',
+          error: 'Invalid Payment Amount',
+        } satisfies BaseException);
+      }
 
       const url = new URL('/v1/request', this.configService.getOrThrow<string>('ZIBAL_URL')).toString();
+      const data: ZibalRequestPayload = {
+        merchant: this.configService.getOrThrow('ZIBAL_MERCHANT_ID'),
+        callbackUrl: this.configService.getOrThrow('ZIBAL_CALLBACK_URL'),
+        amount,
+        description: 'Payment for appointment ' + payment.appointmentId,
+      };
 
-      const result = await this.httpService.post<ZibalRequestPayload>({
-        url,
-        data: {
-          merchant: this.configService.getOrThrow('ZIBAL_MERCHANT_ID'),
-          callbackUrl: this.configService.getOrThrow('ZIBAL_CALLBACK_URL'),
-          amount: Number(transaction.amount),
-          description: `Payment for appointment ${payment.appointmentId} and transaction ${transaction.id}`,
-        },
+      let response: unknown;
+      try {
+        response = await this.httpService.post<ZibalRequestPayload, ZibalRequestResponse>({ url, data });
+      } catch {
+        throw new BadGatewayException({
+          message: 'Could not create a payment request with Zibal.',
+          error: 'Zibal Request Failed',
+        } satisfies BaseException);
+      }
+
+      if (
+        !response ||
+        typeof response !== 'object' ||
+        !('result' in response) ||
+        response.result !== 100 ||
+        !('trackId' in response) ||
+        typeof response.trackId !== 'number' ||
+        !isValidZibalTrackId(String(response.trackId))
+      ) {
+        throw new BadGatewayException({
+          message: 'Invalid response from Zibal.',
+          error: 'Invalid Zibal Response',
+        } satisfies BaseException);
+      }
+
+      const transaction = repository.create({
+        paymentId: payment.id,
+        gateway: 'zibal',
+        amount: payment.amount,
+        trackId: String(response.trackId),
       });
-      transaction.trackId = result!.trackId;
 
       const saved = await repository.save(transaction);
 

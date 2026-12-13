@@ -7,8 +7,8 @@ import { PostHttpRequestPayload } from '@/types';
 export class HttpService {
   constructor(private readonly httpService: NestHttpService) {}
 
-  async post<T>(payload: PostHttpRequestPayload<T>): Promise<any> {
-    const response = await firstValueFrom(this.httpService.post<T>(payload.url, payload.data));
+  async post<TRequest, TResponse = unknown>(payload: PostHttpRequestPayload<TRequest>): Promise<TResponse> {
+    const response = await firstValueFrom(this.httpService.post<TResponse>(payload.url, payload.data));
 
     return response.data;
   }
