@@ -6,8 +6,6 @@ import type {
   ApiResponse,
   ClinicResponse,
   ClinicsResponse,
-  OwnershipRequest,
-  SafeClinic,
 } from '@/types';
 import * as ClinicDecorator from './decorators';
 
@@ -40,11 +38,11 @@ export class ClinicController {
    */
   @Get('my')
   @ClinicDecorator.FindMyClinicDecorators()
-  async findMy(@Req() req: OwnershipRequest<SafeClinic>): Promise<ApiResponse<ClinicResponse>> {
+  async findMy(@Req() req: AccessRequest): Promise<ApiResponse<ClinicResponse>> {
     return {
       message: 'Clinic retrieved successfully.',
       data: {
-        clinic: req.ownershipData,
+        clinic: req.clinic!,
       },
     };
   }
