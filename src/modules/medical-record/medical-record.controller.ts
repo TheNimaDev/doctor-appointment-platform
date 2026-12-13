@@ -7,6 +7,7 @@ import type {
   MedicalRecordResponse,
   MedicalRecordsResponse,
   OwnershipRequest,
+  SafeAppointment,
   SafeMedicalRecord,
 } from '@/types';
 import { CreateMedicalRecordDto, UpdateMedicalRecordDto } from './dto';
@@ -121,13 +122,15 @@ export class MedicalRecordController {
   @Get('my/appointment/:appointmentId')
   @MedicalRecordDecorator.FindPatientMedicalRecordByAppointmentDecorators()
   async findPatientMedicalRecordByAppointmentId(
-    @Req() req: OwnershipRequest<SafeMedicalRecord>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<MedicalRecordResponse>> {
+    const data = await this.medicalRecordService.findByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Patient medical record retrieved successfully.',
-      data: {
-        medicalRecord: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -169,13 +172,15 @@ export class MedicalRecordController {
   @Get('doctor/appointment/:appointmentId')
   @MedicalRecordDecorator.FindDoctorMedicalRecordByAppointmentDecorators()
   async findDoctorMedicalRecordByAppointmentId(
-    @Req() req: OwnershipRequest<SafeMedicalRecord>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<MedicalRecordResponse>> {
+    const data = await this.medicalRecordService.findByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Doctor medical record retrieved successfully.',
-      data: {
-        medicalRecord: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -217,13 +222,15 @@ export class MedicalRecordController {
   @Get('my-clinic/appointment/:appointmentId')
   @MedicalRecordDecorator.FindMyClinicMedicalRecordByAppointmentDecorators()
   async findMyClinicMedicalRecordByAppointmentId(
-    @Req() req: OwnershipRequest<SafeMedicalRecord>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<MedicalRecordResponse>> {
+    const data = await this.medicalRecordService.findByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Clinic medical record retrieved successfully.',
-      data: {
-        medicalRecord: req.ownershipData,
-      },
+      data,
     };
   }
 

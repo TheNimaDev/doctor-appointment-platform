@@ -5,6 +5,7 @@ import type {
   AccessRequest,
   ApiResponse,
   OwnershipRequest,
+  SafeAppointment,
   PrescriptionResponse,
   PrescriptionsResponse,
   SafePrescription,
@@ -130,11 +131,13 @@ export class PrescriptionController {
   async findPatientPrescriptionById(
     @Req() req: OwnershipRequest<SafePrescription>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getById({
+      id: req.ownershipData.id,
+    });
+
     return {
       message: 'Patient prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -144,13 +147,15 @@ export class PrescriptionController {
   @Get('my/appointment/:appointmentId')
   @PrescriptionDecorator.FindPatientPrescriptionByAppointmentDecorators()
   async findPatientPrescriptionByAppointmentId(
-    @Req() req: OwnershipRequest<SafePrescription>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Patient prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -178,11 +183,13 @@ export class PrescriptionController {
   async findDoctorPrescriptionById(
     @Req() req: OwnershipRequest<SafePrescription>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getById({
+      id: req.ownershipData.id,
+    });
+
     return {
       message: 'Doctor prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -192,13 +199,15 @@ export class PrescriptionController {
   @Get('doctor/appointment/:appointmentId')
   @PrescriptionDecorator.FindDoctorPrescriptionByAppointmentDecorators()
   async findDoctorPrescriptionByAppointmentId(
-    @Req() req: OwnershipRequest<SafePrescription>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Doctor prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -226,11 +235,13 @@ export class PrescriptionController {
   async findMyClinicPrescriptionById(
     @Req() req: OwnershipRequest<SafePrescription>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getById({
+      id: req.ownershipData.id,
+    });
+
     return {
       message: 'Clinic prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
@@ -240,13 +251,15 @@ export class PrescriptionController {
   @Get('my-clinic/appointment/:appointmentId')
   @PrescriptionDecorator.FindMyClinicPrescriptionByAppointmentDecorators()
   async findMyClinicPrescriptionByAppointmentId(
-    @Req() req: OwnershipRequest<SafePrescription>,
+    @Req() req: OwnershipRequest<SafeAppointment>,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    const data = await this.prescriptionService.getByAppointmentId({
+      appointmentId: req.ownershipData.id,
+    });
+
     return {
       message: 'Clinic prescription retrieved successfully.',
-      data: {
-        prescription: req.ownershipData,
-      },
+      data,
     };
   }
 
