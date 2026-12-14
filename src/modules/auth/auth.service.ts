@@ -30,6 +30,7 @@ import { UserService } from '@/modules/user/user.service';
 import { EmailType } from '@/modules/email/enums';
 import { UserRoleService } from '@/modules/user-role/user-role.service';
 import { RoleService } from '@/modules/role/role.service';
+import type { EntityManager } from 'typeorm';
 
 @Injectable()
 export class AuthService {
@@ -404,10 +405,7 @@ export class AuthService {
         const nextAllowedAt = existingEmail.email.createdAt.getTime() + ms(cooldown);
 
         if (Date.now() < nextAllowedAt) {
-          throw new BadRequestException({
-            message: 'Please wait before requesting another password reset email',
-            error: 'Resend Cooldown',
-          } as BaseException);
+          return null;
         }
       }
 
@@ -419,6 +417,10 @@ export class AuthService {
 
       return token;
     });
+
+    if (!result) {
+      return;
+    }
 
     try {
       this.eventEmitter.emit(EVENTS.PASSWORD_RESET, {
@@ -473,14 +475,17 @@ export class AuthService {
       } as BaseException);
     }
 
+    await this.ensureEmailAvailable(params.userId, params.newEmail);
+
     const token = await this.emailService.createEmail({
       userId: params.userId,
       type: EmailType.EMAIL_CHANGE_VERIFICATION,
+      destinationEmail: params.newEmail,
     });
 
     try {
       this.eventEmitter.emit(EVENTS.EMAIL_CHANGE_VERIFICATION, {
-        email: user.email,
+        email: params.newEmail,
         token: token.token,
         emailId: token.emailId,
       });
@@ -491,6 +496,15 @@ export class AuthService {
    * Confirm an email address change.
    */
   async confirmChangeEmail(params: ConfirmChangeEmailParams): Promise<void> {
+    const encodedDestination = /^[a-f0-9]{128}\.([A-Za-z0-9_-]{1,1360})$/.exec(params.token)?.[1];
+    if (!encodedDestination) {
+      throw new BadRequestException({
+        message: 'Invalid or expired email token.',
+        error: 'Invalid Token',
+      } satisfies BaseException);
+    }
+
+    const newEmail = Buffer.from(encodedDestination, 'base64url').toString('utf8');
     await this.databaseService.dataSource.transaction(async (manager) => {
       const userId = await this.emailService.validateEmailToken({
         token: params.token,
@@ -498,28 +512,11 @@ export class AuthService {
         type: EmailType.EMAIL_CHANGE_VERIFICATION,
       });
 
-      const existingUser = await this.userService.findByEmail({
-        email: params.newEmail,
-        manager,
-      });
-
-      if (existingUser) {
-        if (existingUser.user.id !== userId) {
-          throw new ConflictException({
-            message: 'Email address is already in use.',
-            error: 'Email Already Exists',
-          } as BaseException);
-        } else {
-          throw new BadRequestException({
-            message: 'New email must be different from the current email',
-            error: 'Same Email',
-          } as BaseException);
-        }
-      }
+      await this.ensureEmailAvailable(userId, newEmail, manager);
 
       await this.userService.updateEmail({
         userId,
-        email: params.newEmail,
+        email: newEmail,
         manager,
       });
 
@@ -533,6 +530,22 @@ export class AuthService {
         manager,
       });
     });
+  }
+
+  private async ensureEmailAvailable(userId: string, email: string, manager?: EntityManager): Promise<void> {
+    const existing = await this.userService.findByEmail({ email, manager });
+    if (existing?.user.id === userId) {
+      throw new BadRequestException({
+        message: 'New email must be different from the current email',
+        error: 'Same Email',
+      } satisfies BaseException);
+    }
+    if (existing) {
+      throw new ConflictException({
+        message: 'Email address is already in use.',
+        error: 'Email Already Exists',
+      } satisfies BaseException);
+    }
   }
 
   /**

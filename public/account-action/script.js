@@ -168,9 +168,6 @@ verifyEmailButton?.addEventListener('click', async () => {
 changeEmailForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const newEmail =
-        document.getElementById('newEmail').value.trim().toLowerCase();
-
     try {
         const response = await fetch(
             `${API_BASE_URL}/auth/email/change/confirm`,
@@ -183,7 +180,6 @@ changeEmailForm?.addEventListener('submit', async (event) => {
 
                 body: JSON.stringify({
                     token,
-                    newEmail,
                 }),
             },
         );

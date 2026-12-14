@@ -15,6 +15,7 @@ export interface CreateEmailPayload {
   userId: string;
   manager?: EntityManager;
   type: EmailType;
+  destinationEmail?: string;
 }
 
 /** Data returned after creating an email token. */

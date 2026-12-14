@@ -139,6 +139,8 @@ export const ChangeEmailDecorators = () => {
     ApiOkResponse({ type: AuthRes.ChangeEmailResponse }),
     ApiUnauthorizedResponse({ type: AuthRes.ChangeEmailUnauthorizedResponse }),
     ApiBadRequestResponse({ type: AuthRes.ChangeEmailBadRequestResponse }),
+    ApiConflictResponse({ type: AuthRes.ChangeEmailConflictResponse }),
+    Public({ isPublicAccess: false }),
   );
 };
 

@@ -199,7 +199,7 @@ export class AuthController {
    * Request an email address change.
    *
    * - Requires the current password.
-   * - Sends a verification link to the current email address.
+   * - Sends a verification link to the new email address.
    */
   @Post('email/change')
   @AuthDecorator.ChangeEmailDecorators()
@@ -207,10 +207,11 @@ export class AuthController {
     await this.authService.changeEmail({
       userId: req.user.userId,
       password: changeEmailDto.password,
+      newEmail: changeEmailDto.newEmail,
     });
 
     return {
-      message: 'A verification email has been sent to your current email address.',
+      message: 'A verification email has been sent to your new email address.',
     };
   }
 

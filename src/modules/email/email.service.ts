@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Email } from './entities';
-import { EmailStatus } from './enums';
+import { EmailStatus, EmailType } from './enums';
 import { EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
 import {
   BaseException,
@@ -62,7 +62,10 @@ export class EmailService {
         await repository.save(existingEmail);
       }
 
-      const token = generateRandomToken();
+      const randomToken = generateRandomToken();
+      const token = payload.destinationEmail
+        ? `${randomToken}.${Buffer.from(payload.destinationEmail).toString('base64url')}`
+        : randomToken;
       const tokenHash = hashToken(token);
 
       const expiresIn = this.configService.getOrThrow<StringValue>('EMAIL_EXPIRES');
@@ -136,6 +139,7 @@ export class EmailService {
           revokedAt: IsNull(),
           expiresAt: MoreThan(getServerDateTime()),
         },
+        ...(payload.type === EmailType.EMAIL_CHANGE_VERIFICATION && { lock: { mode: 'pessimistic_write' } }),
       });
 
       if (!email) {
