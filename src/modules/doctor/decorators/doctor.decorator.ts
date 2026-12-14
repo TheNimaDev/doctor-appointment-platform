@@ -141,6 +141,27 @@ export const UpdateDoctorDecorators = () => {
   );
 };
 
+export const UpdateDoctorStatusDecorators = () => {
+  return applyDecorators(
+    HttpCode(HttpStatus.OK),
+    ApiBearerAuth('accessToken'),
+    ApiParam({
+      name: 'id',
+      description: 'Doctor ID',
+      type: String,
+      format: 'uuid',
+      example: '7f8c4f2e-9f6c-4f2d-8d13-2a4f8c9b7e61',
+    }),
+    ApiBody({ type: DoctorDto.UpdateDoctorStatusDto }),
+    ApiOkResponse({ type: DoctorRes.UpdateDoctorStatusResponse }),
+    ApiBadRequestResponse({ type: DoctorRes.UpdateDoctorStatusBadRequestResponse }),
+    ApiNotFoundResponse({ type: DoctorRes.UpdateDoctorStatusNotFoundResponse }),
+    Permission({
+      permissions: [PERMISSIONS.OWNER_ALL],
+    }),
+  );
+};
+
 export const DeleteMyDoctorDecorators = () => {
   return applyDecorators(
     HttpCode(HttpStatus.OK),

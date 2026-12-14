@@ -7,5 +7,6 @@ export * from './find-clinic.response';
 export * from './find-all-status-clinic.response';
 export * from './update-my-clinic.response';
 export * from './update-clinic.response';
+export * from './update-clinic-status.response';
 export * from './delete-my-clinic.response';
 export * from './delete-clinic.response';

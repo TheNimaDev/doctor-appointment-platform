@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ClinicService } from './clinic.service';
-import { CreateClinicDto, FindClinicDto, UpdateClinicDto } from './dto';
+import { CreateClinicDto, FindClinicDto, UpdateClinicDto, UpdateClinicStatusDto } from './dto';
 import type {
   AccessRequest,
   ApiResponse,
@@ -145,6 +145,23 @@ export class ClinicController {
 
     return {
       message: 'Clinic updated successfully.',
+      data,
+    };
+  }
+
+  /**
+   * Update a clinic's activation status.
+   */
+  @Patch(':id/status')
+  @ClinicDecorator.UpdateClinicStatusDecorators()
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() updateClinicStatusDto: UpdateClinicStatusDto,
+  ): Promise<ApiResponse<ClinicResponse>> {
+    const data = await this.clinicService.updateStatus({ id, status: updateClinicStatusDto.status });
+
+    return {
+      message: 'Clinic status updated successfully.',
       data,
     };
   }

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { DoctorService } from './doctor.service';
-import { CreateDoctorDto, FindDoctorDto, UpdateDoctorDto } from './dto';
+import { CreateDoctorDto, FindDoctorDto, UpdateDoctorDto, UpdateDoctorStatusDto } from './dto';
 import type { AccessRequest, ApiResponse, DoctorResponse, DoctorsResponse } from '@/types';
 import * as DoctorDecorator from './decorators';
 import { DoctorStatus } from './enums';
@@ -142,6 +142,23 @@ export class DoctorController {
 
     return {
       message: 'Doctor updated successfully.',
+      data,
+    };
+  }
+
+  /**
+   * Update a doctor's activation status.
+   */
+  @Patch(':id/status')
+  @DoctorDecorator.UpdateDoctorStatusDecorators()
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() updateDoctorStatusDto: UpdateDoctorStatusDto,
+  ): Promise<ApiResponse<DoctorResponse>> {
+    const data = await this.doctorService.updateStatus({ id, status: updateDoctorStatusDto.status });
+
+    return {
+      message: 'Doctor status updated successfully.',
       data,
     };
   }

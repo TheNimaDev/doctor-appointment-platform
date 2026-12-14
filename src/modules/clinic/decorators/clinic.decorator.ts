@@ -142,6 +142,27 @@ export const UpdateClinicDecorators = () => {
   );
 };
 
+export const UpdateClinicStatusDecorators = () => {
+  return applyDecorators(
+    HttpCode(HttpStatus.OK),
+    ApiBearerAuth('accessToken'),
+    ApiParam({
+      name: 'id',
+      description: 'Clinic ID',
+      type: String,
+      format: 'uuid',
+      example: '7f8c4f2e-9f6c-4f2d-8d13-2a4f8c9b7e61',
+    }),
+    ApiBody({ type: ClinicDto.UpdateClinicStatusDto }),
+    ApiOkResponse({ type: ClinicRes.UpdateClinicStatusResponse }),
+    ApiBadRequestResponse({ type: ClinicRes.UpdateClinicStatusBadRequestResponse }),
+    ApiNotFoundResponse({ type: ClinicRes.UpdateClinicStatusNotFoundResponse }),
+    Permission({
+      permissions: [PERMISSIONS.OWNER_ALL],
+    }),
+  );
+};
+
 export const DeleteMyClinicDecorators = () => {
   return applyDecorators(
     HttpCode(HttpStatus.OK),
