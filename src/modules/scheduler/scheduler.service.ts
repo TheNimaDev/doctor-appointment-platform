@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression, Timeout } from '@nestjs/schedule';
 import { TimeSlotJob, AppointmentJob } from './jobs';
-import { addDays, getServerDate } from '@/lib';
+import { addDays, getServerDate, IRAN_TIME_ZONE } from '@/lib';
 
 @Injectable()
 export class SchedulerService {
@@ -25,9 +25,9 @@ export class SchedulerService {
   }
 
   /**
-   * Generate time slots for the upcoming seven days.
+   * Generate time slots for the upcoming seven days at midnight in Tehran.
    */
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: IRAN_TIME_ZONE })
   async generateTimeSlotsDaily() {
     const startDate = getServerDate();
     const endDate = addDays(startDate, 6);

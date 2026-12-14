@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { BaseException } from '@/types';
 import { DayOfWeek } from '@/modules/doctor-schedule/enums';
 
-const IRAN_TIME_ZONE = 'Asia/Tehran';
+export const IRAN_TIME_ZONE = 'Asia/Tehran';
 const IRAN_UTC_OFFSET = '+03:30';
 
 export const getServerDateTime = (): Date => new Date();
