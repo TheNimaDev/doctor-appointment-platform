@@ -2,7 +2,7 @@ import { getBaseOkResponseSchema, getNormalErrorResponse } from '@/common/swagge
 import type { DoctorSpecialtyResponse } from '@/types';
 import { doctorSpecialtyResponseSchema } from './doctor-specialty.response';
 
-const path = 'doctor-specialties/my/:specialtyId/primary';
+const path = 'doctor-specialties/my/:id/primary';
 
 export class SetDoctorSpecialtyPrimaryResponse extends getBaseOkResponseSchema<DoctorSpecialtyResponse>({
   path,

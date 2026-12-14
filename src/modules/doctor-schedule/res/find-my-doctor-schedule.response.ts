@@ -2,7 +2,7 @@ import { getBaseOkResponseSchema, getNormalErrorResponse } from '@/common/swagge
 import type { DoctorScheduleResponse } from '@/types';
 import { doctorScheduleResponseSchema } from './doctor-schedule.response';
 
-const path = 'doctor-schedules/my/:scheduleId';
+const path = 'doctor-schedules/my/:id';
 
 export class FindMyDoctorScheduleResponse extends getBaseOkResponseSchema<DoctorScheduleResponse>({
   path,

@@ -1,6 +1,6 @@
 import { getBaseOkResponseSchema, getNormalErrorResponse } from '@/common/swagger';
 
-const path = 'doctor-specialties/my/:specialtyId';
+const path = 'doctor-specialties/my/:id';
 
 export class RemoveDoctorSpecialtyResponse extends getBaseOkResponseSchema<void>({
   path,

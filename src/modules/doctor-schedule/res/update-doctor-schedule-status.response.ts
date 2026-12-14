@@ -2,7 +2,7 @@ import { getBaseOkResponseSchema, getNormalErrorResponse, getValidationErrorResp
 import type { DoctorScheduleResponse } from '@/types';
 import { doctorScheduleResponseSchema } from './doctor-schedule.response';
 
-const path = 'doctor-schedules/my-clinic/:scheduleId/status';
+const path = 'doctor-schedules/my-clinic/:id/status';
 
 export class UpdateDoctorScheduleStatusForClinicResponse extends getBaseOkResponseSchema<DoctorScheduleResponse>({
   path,

@@ -2,7 +2,7 @@ import { getBaseOkResponseSchema, getValidationErrorResponse, getNormalErrorResp
 import type { TransactionResponse } from '@/types';
 import { transactionResponseSchema } from './transaction.response';
 
-const path = 'transactions';
+const path = 'transactions/payment/:paymentId';
 
 export class CreateTransactionResponse extends getBaseOkResponseSchema<TransactionResponse>({
   path,
@@ -15,11 +15,7 @@ export class CreateTransactionResponse extends getBaseOkResponseSchema<Transacti
 
 export class CreateTransactionBadRequestResponse extends getValidationErrorResponse({
   path,
-  errors: [
-    { field: 'transactionId', error: 'Transaction ID is required.' },
-    { field: 'gateway', error: 'Gateway is required.' },
-    { field: 'amount', error: 'Amount is required.' },
-  ],
+  errors: [{ field: 'gateway', error: 'gateway must be equal to zibal' }],
 }) {}
 
 export class CreateTransactionNotFoundResponse extends getNormalErrorResponse({

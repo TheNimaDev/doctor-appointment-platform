@@ -1,6 +1,6 @@
 import { getBaseOkResponseSchema, getNormalErrorResponse } from '@/common/swagger';
 
-const path = 'doctor-schedules/my-clinic/:scheduleId';
+const path = 'doctor-schedules/my-clinic/:id';
 
 export class DeleteDoctorScheduleForClinicResponse extends getBaseOkResponseSchema<void>({
   path,
