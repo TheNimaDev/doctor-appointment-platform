@@ -12,6 +12,7 @@ import {
 } from '@/types';
 import { BaseException } from '@/types';
 import { checkDatabaseError } from '@/lib';
+import { restoreDeletedRelation } from '@/lib/utils/restore-deleted-relation.util';
 import { PermissionService } from '@/modules/permission/permission.service';
 import { RoleService } from '@/modules/role/role.service';
 
@@ -57,7 +58,15 @@ export class RolePermissionService {
           roleId: role.id,
           permissionId: permission.id,
         },
+        withDeleted: true,
       });
+
+      if (existing?.deletedAt) {
+        const restored = await restoreDeletedRelation(repository, existing);
+        if (restored) {
+          return { rolePermission: restored };
+        }
+      }
 
       if (existing) {
         throw new ConflictException({

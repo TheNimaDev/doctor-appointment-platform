@@ -12,6 +12,7 @@ import {
 } from '@/types';
 import { BaseException } from '@/types';
 import { checkDatabaseError } from '@/lib';
+import { restoreDeletedRelation } from '@/lib/utils/restore-deleted-relation.util';
 import { RoleService } from '@/modules/role/role.service';
 import { UserService } from '@/modules/user/user.service';
 import { ROLES } from '@/common';
@@ -74,7 +75,15 @@ export class UserRoleService {
           userId: payload.userId,
           roleId: payload.roleId,
         },
+        withDeleted: true,
       });
+
+      if (existing?.deletedAt) {
+        const restored = await restoreDeletedRelation(repository, existing);
+        if (restored) {
+          return { userRole: restored };
+        }
+      }
 
       if (existing) {
         throw new ConflictException({
@@ -222,6 +231,18 @@ export class UserRoleService {
         id: payload.roleId,
         manager: payload.manager,
       });
+
+      const existing = await repository.findOne({
+        where: { userId: user.id, roleId: role.id },
+        withDeleted: true,
+      });
+
+      if (existing?.deletedAt) {
+        const restored = await restoreDeletedRelation(repository, existing);
+        if (restored) {
+          return { userRole: restored };
+        }
+      }
 
       const userRole = repository.create({
         userId: user.id,

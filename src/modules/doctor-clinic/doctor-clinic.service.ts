@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { DoctorClinic } from './entities';
@@ -17,6 +17,7 @@ import {
   FindDoctorClinicsByDoctorIdPayload,
 } from '@/types';
 import { checkDatabaseError } from '@/lib';
+import { restoreDeletedRelation } from '@/lib/utils/restore-deleted-relation.util';
 import { DoctorService } from '@/modules/doctor/doctor.service';
 import { ClinicService } from '@/modules/clinic/clinic.service';
 
@@ -46,6 +47,25 @@ export class DoctorClinicService {
     const repository = this.getRepository(payload.manager);
 
     try {
+      const existing = await repository.findOne({
+        where: { doctorId: payload.doctorId, clinicId: payload.clinicId },
+        withDeleted: true,
+      });
+
+      if (existing?.deletedAt) {
+        const restored = await restoreDeletedRelation(repository, existing);
+        if (restored) {
+          return { doctorClinic: restored };
+        }
+      }
+
+      if (existing) {
+        throw new ConflictException({
+          message: 'DoctorClinic already exists in database, please change doctorId or clinicId',
+          error: 'DoctorClinic already exists',
+        } as BaseException);
+      }
+
       const doctorClinic = repository.create({
         doctorId: payload.doctorId,
         clinicId: payload.clinicId,
