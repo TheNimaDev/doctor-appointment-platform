@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { DoctorSpecialty } from './entities';
 import {
   AddDoctorSpecialtyPayload,
@@ -14,6 +14,7 @@ import {
 } from '@/types/doctor-specialty.types';
 import { BaseException } from '@/types';
 import { checkDatabaseError } from '@/lib';
+import { Doctor } from '@/modules/doctor/entities';
 import { DoctorService } from '@/modules/doctor/doctor.service';
 import { SpecialtyService } from '@/modules/specialty/specialty.service';
 
@@ -40,44 +41,29 @@ export class DoctorSpecialtyService {
    * Add a specialty to a doctor.
    */
   async add(payload: AddDoctorSpecialtyPayload): Promise<DoctorSpecialtyResponse> {
-    const repository = this.getRepository(payload.manager);
-
     try {
-      const { specialty } = await this.specialtyService.getById({
-        id: payload.specialtyId,
-        manager: payload.manager,
-      });
+      return await this.getRepository(payload.manager).manager.transaction(async (manager) => {
+        await this.lockDoctor(payload.doctorId, manager);
+        const repository = this.getRepository(manager);
+        const { specialty } = await this.specialtyService.getById({ id: payload.specialtyId, manager });
+        const hasSpecialty = await repository.exists({ where: { doctorId: payload.doctorId } });
+        const isPrimary = !hasSpecialty || (payload.isPrimary ?? false);
 
-      const doctorSpecialty = repository.create({
-        doctorId: payload.doctorId,
-        specialtyId: specialty.id,
-      });
+        if (isPrimary) {
+          await repository.update(
+            { doctorId: payload.doctorId, deletedAt: IsNull(), isPrimary: true },
+            { isPrimary: false },
+          );
+        }
 
-      const hasSpecialty = await repository.exists({
-        where: {
+        const doctorSpecialty = repository.create({
           doctorId: payload.doctorId,
-        },
+          specialtyId: specialty.id,
+          isPrimary,
+        });
+
+        return { doctorSpecialty: await repository.save(doctorSpecialty) };
       });
-
-      const isPrimary = !hasSpecialty || (payload.isPrimary ?? false);
-      if (isPrimary) {
-        await repository.update(
-          {
-            doctorId: payload.doctorId,
-          },
-          {
-            isPrimary: false,
-          },
-        );
-
-        doctorSpecialty.isPrimary = true;
-      }
-
-      const savedDoctorSpecialty = await repository.save(doctorSpecialty);
-
-      return {
-        doctorSpecialty: savedDoctorSpecialty,
-      };
     } catch (error) {
       checkDatabaseError({
         e: error as Error,
@@ -136,30 +122,29 @@ export class DoctorSpecialtyService {
    * Set a doctor's specialty as primary.
    */
   async setPrimary(payload: SetPrimaryDoctorSpecialtyPayload): Promise<DoctorSpecialtyResponse> {
-    const repository = this.getRepository(payload.manager);
-
     try {
-      await repository.update(
-        {
-          doctorId: payload.doctorId,
-        },
-        {
-          isPrimary: false,
-        },
-      );
+      return await this.getRepository(payload.manager).manager.transaction(async (manager) => {
+        await this.lockDoctor(payload.doctorId, manager);
+        const repository = this.getRepository(manager);
+        const doctorSpecialty = await repository.findOne({
+          where: { id: payload.id, doctorId: payload.doctorId },
+          lock: { mode: 'pessimistic_write' },
+        });
 
-      await repository.update(
-        {
-          id: payload.id,
-        },
-        {
-          isPrimary: true,
-        },
-      );
+        if (!doctorSpecialty) {
+          throw new NotFoundException({
+            message: 'Doctor specialty relation not found in database.',
+            error: 'Doctor Specialty Not Found',
+          } as BaseException);
+        }
 
-      return this.getById({
-        id: payload.id,
-        manager: payload.manager,
+        await repository.update(
+          { doctorId: payload.doctorId, deletedAt: IsNull(), isPrimary: true },
+          { isPrimary: false },
+        );
+        await repository.update({ id: doctorSpecialty.id }, { isPrimary: true });
+
+        return this.getById({ id: doctorSpecialty.id, manager });
       });
     } catch (error) {
       if (error instanceof NotFoundException) {
@@ -170,6 +155,20 @@ export class DoctorSpecialtyService {
         e: error as Error,
         mainResource: 'Doctor Specialty',
       });
+    }
+  }
+
+  private async lockDoctor(doctorId: string, manager: EntityManager): Promise<void> {
+    const doctor = await manager.findOne(Doctor, {
+      where: { id: doctorId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!doctor) {
+      throw new NotFoundException({
+        message: 'Doctor not found in database.',
+        error: 'Doctor Not Found',
+      } as BaseException);
     }
   }
 

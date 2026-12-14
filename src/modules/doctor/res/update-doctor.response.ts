@@ -14,7 +14,10 @@ export class UpdateDoctorBadRequestResponse extends getValidationErrorResponse({
   errors: [
     { field: 'medicalCode', error: 'Medical code must not exceed 50 characters.' },
     { field: 'experienceYears', error: 'Experience years must be between 0 and 100.' },
-    { field: 'consultationFee', error: 'Consultation fee must not exceed 20 characters.' },
+    {
+      field: 'consultationFee',
+      error: 'Consultation fee must be a non-negative decimal with up to 8 integer digits and 2 decimal places.',
+    },
   ],
 }) {}
 

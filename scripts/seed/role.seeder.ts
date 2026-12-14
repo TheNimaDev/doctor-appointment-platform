@@ -25,25 +25,20 @@ interface SeedRoleParams {
 async function seedRole(manager: EntityManager, data: SeedRoleParams): Promise<void> {
   const { role, description, permissions } = data;
 
-  let roleEntity = await manager.findOne(Role, {
+  const existingRole = await manager.findOne(Role, {
     where: { name: role },
     withDeleted: true,
   });
 
-  if (roleEntity?.deletedAt) {
+  if (existingRole?.deletedAt) {
     throw new Error(`Cannot seed role "${role}" because it is soft-deleted.`);
   }
 
-  if (!roleEntity) {
-    roleEntity = manager.create(Role, {
-      name: role,
-      description,
-    });
-  } else {
-    roleEntity.description = description;
+  if (existingRole) {
+    return;
   }
 
-  roleEntity = await manager.save(Role, roleEntity);
+  const roleEntity = await manager.save(Role, manager.create(Role, { name: role, description }));
 
   const uniquePermissionNames = [...new Set(permissions)];
 
@@ -68,47 +63,16 @@ async function seedRole(manager: EntityManager, data: SeedRoleParams): Promise<v
     );
   }
 
-  const requiredPermissionIds = new Set(activePermissions.map((permission) => permission.id));
-
-  const currentRolePermissions = await manager.find(RolePermission, {
-    where: {
+  const rolePermissions = activePermissions.map((permission) =>
+    manager.create(RolePermission, {
       roleId: roleEntity.id,
-    },
-    withDeleted: true,
-  });
-
-  const permissionsToRemove = currentRolePermissions.filter(
-    (rolePermission) => !rolePermission.deletedAt && !requiredPermissionIds.has(rolePermission.permissionId),
+      permissionId: permission.id,
+    }),
   );
 
-  if (permissionsToRemove.length > 0) {
-    await manager.softRemove(RolePermission, permissionsToRemove);
-  }
+  await manager.save(RolePermission, rolePermissions);
 
-  const existingPermissionIds = new Set(currentRolePermissions.map((rolePermission) => rolePermission.permissionId));
-
-  const deletedRolePermissions = currentRolePermissions.filter(
-    (rolePermission) => rolePermission.deletedAt && requiredPermissionIds.has(rolePermission.permissionId),
-  );
-
-  if (deletedRolePermissions.length > 0) {
-    await manager.restore(RolePermission, deletedRolePermissions);
-  }
-
-  const newRolePermissions = activePermissions
-    .filter((permission) => !existingPermissionIds.has(permission.id))
-    .map((permission) =>
-      manager.create(RolePermission, {
-        roleId: roleEntity.id,
-        permissionId: permission.id,
-      }),
-    );
-
-  if (newRolePermissions.length > 0) {
-    await manager.save(RolePermission, newRolePermissions);
-  }
-
-  console.log(`✅ Role "${role}" synchronized (${uniquePermissionNames.length} permissions).`);
+  console.log(`✅ Role "${role}" created (${uniquePermissionNames.length} permissions).`);
 }
 
 export async function seedRoles(manager: EntityManager): Promise<void> {

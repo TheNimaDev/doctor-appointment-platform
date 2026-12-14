@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  ValidationPipe,
+} from '@nestjs/common';
+import { validationPipeOptions } from '@/lib/config/validation.config';
 import { PrescriptionService } from './prescription.service';
 import * as PrescriptionDecorator from './decorators';
 import type {
@@ -16,6 +28,8 @@ import {
   UpdatePrescriptionDto,
   UpdatePrescriptionItemDto,
 } from './dto';
+
+const validationPipe = new ValidationPipe(validationPipeOptions);
 
 @Controller('prescriptions')
 export class PrescriptionController {
@@ -48,7 +62,16 @@ export class PrescriptionController {
   @PrescriptionDecorator.CreatePrescriptionItemsDecorators()
   async createItems(
     @Param('id') id: string,
-    @Body() createPrescriptionItemDtos: CreatePrescriptionItemDto[],
+    @Body({
+      async transform(value: unknown): Promise<CreatePrescriptionItemDto[]> {
+        const dto = (await validationPipe.transform(
+          { items: value },
+          { type: 'body', metatype: CreatePrescriptionDto },
+        )) as CreatePrescriptionDto;
+        return dto.items;
+      },
+    })
+    createPrescriptionItemDtos: CreatePrescriptionItemDto[],
   ): Promise<ApiResponse<PrescriptionResponse>> {
     const data = await this.prescriptionService.createItemsHandler({
       prescriptionId: id,
@@ -292,6 +315,10 @@ export class PrescriptionController {
     @Param('id') id: string,
     @Body() updatePrescriptionItemDto: UpdatePrescriptionItemDto,
   ): Promise<ApiResponse<PrescriptionResponse>> {
+    if (Object.values(updatePrescriptionItemDto).every((value) => value === undefined)) {
+      throw new BadRequestException('At least one prescription item field is required.');
+    }
+
     const data = await this.prescriptionService.updateItem({
       id,
       ...updatePrescriptionItemDto,

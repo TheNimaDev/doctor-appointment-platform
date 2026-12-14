@@ -1,4 +1,4 @@
-import { BadRequestException, MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import * as Modules from '@/modules';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
@@ -14,32 +14,9 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { HttpExceptionFilter } from '@/common/';
-import { ValidationError } from 'class-validator';
-import { ValidationFieldError } from './types';
 import { throttlerConfig } from './lib';
 
-function flattenValidationErrors(errors: ValidationError[], parentPath = ''): ValidationFieldError[] {
-  const result: ValidationFieldError[] = [];
-
-  for (const error of errors) {
-    const field = parentPath ? `${parentPath}.${error.property}` : error.property;
-
-    if (error.constraints) {
-      for (const message of Object.values(error.constraints)) {
-        result.push({
-          field,
-          error: message,
-        });
-      }
-    }
-
-    if (error.children?.length) {
-      result.push(...flattenValidationErrors(error.children, field));
-    }
-  }
-
-  return result;
-}
+import { validationPipeOptions } from './lib/config/validation.config';
 
 @Module({
   imports: [
@@ -94,19 +71,7 @@ function flattenValidationErrors(errors: ValidationError[], parentPath = ''): Va
     },
     {
       provide: APP_PIPE,
-      useValue: new ValidationPipe({
-        transform: true,
-        whitelist: true,
-        forbidNonWhitelisted: true,
-
-        exceptionFactory: (errors: ValidationError[]) => {
-          return new BadRequestException({
-            message: 'Validation failed.',
-            error: 'Bad Request',
-            errors: flattenValidationErrors(errors),
-          });
-        },
-      }),
+      useValue: new ValidationPipe(validationPipeOptions),
     },
     {
       provide: APP_INTERCEPTOR,
