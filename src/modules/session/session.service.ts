@@ -113,7 +113,7 @@ export class SessionService {
     const session = await repository.findOne({
       where: {
         userId: payload.userId,
-        userAgent: payload.clientInfo.userAgent,
+        userAgent: payload.clientInfo.userAgent ?? IsNull(),
         revokedAt: IsNull(),
       },
     });
