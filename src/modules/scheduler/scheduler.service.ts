@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression, Timeout } from '@nestjs/schedule';
 import { TimeSlotJob, AppointmentJob } from './jobs';
+import { CacheInvalidationJob } from './jobs/cache-invalidation.job';
 import { addDays, getServerDate, IRAN_TIME_ZONE } from '@/lib';
 
 @Injectable()
@@ -8,7 +9,13 @@ export class SchedulerService {
   constructor(
     private readonly timeSlotJob: TimeSlotJob,
     private readonly appointmentJob: AppointmentJob,
+    private readonly cacheInvalidationJob: CacheInvalidationJob,
   ) {}
+
+  @Cron('*/2 * * * * *', { waitForCompletion: true })
+  async publishCacheInvalidations(): Promise<void> {
+    await this.cacheInvalidationJob.drain();
+  }
 
   /**
    * Generate time slots on application startup.

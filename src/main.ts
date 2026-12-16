@@ -15,6 +15,7 @@ let APP_NAME: string;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.enableShutdownHooks();
 
   // Load environment configuration
   const configService = app.get(ConfigService);

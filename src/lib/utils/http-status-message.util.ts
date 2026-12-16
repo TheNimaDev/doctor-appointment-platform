@@ -15,6 +15,7 @@ export function getHttpStatusMessage(status: HttpStatus): string {
     [HttpStatus.TOO_MANY_REQUESTS]: 'Too Many Requests',
 
     [HttpStatus.INTERNAL_SERVER_ERROR]: 'Internal Server Error',
+    [HttpStatus.SERVICE_UNAVAILABLE]: 'Service Unavailable',
   };
 
   return defaultMessages[status] ?? 'Unknown Status';

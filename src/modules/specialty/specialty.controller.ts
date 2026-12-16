@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
-import { SpecialtyService } from './specialty.service';
+import { SPECIALTIES_CACHE_RESOURCE, SpecialtyService } from './specialty.service';
+import { Cacheable } from '@/common';
 import { CreateSpecialtyDto, UpdateSpecialtyDto } from './dto';
 import type { ApiResponse, SpecialtiesResponse, SpecialtyResponse } from '@/types';
 import { isUUID } from 'class-validator';
@@ -30,6 +31,7 @@ export class SpecialtyController {
    */
   @Get()
   @SpecialtyDecorator.FindSpecialtiesDecorators()
+  @Cacheable({ resource: SPECIALTIES_CACHE_RESOURCE, kind: 'list', ttl: 30_000 })
   async findAll(): Promise<ApiResponse<SpecialtiesResponse>> {
     const specialties = await this.specialtyService.findAll({});
 

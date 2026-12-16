@@ -17,6 +17,9 @@ import {
 } from '@/types';
 
 import { checkDatabaseError } from '@/lib';
+import { CacheInvalidationOutbox } from '@/modules/redis/entities/cache-invalidation-outbox.entity';
+
+export const SPECIALTIES_CACHE_RESOURCE = 'specialties';
 
 @Injectable()
 export class SpecialtyService {
@@ -35,24 +38,34 @@ export class SpecialtyService {
     return manager?.getRepository(Specialty) ?? this.specialtyRepository;
   }
 
+  private async changeSpecialty<T>(
+    manager: EntityManager | undefined,
+    change: (repository: Repository<Specialty>) => Promise<T>,
+  ): Promise<T> {
+    const run = async (transactionManager: EntityManager) => {
+      const result = await change(this.getRepository(transactionManager));
+      await transactionManager.insert(CacheInvalidationOutbox, {
+        event: { mode: 'resource', resource: SPECIALTIES_CACHE_RESOURCE },
+      });
+      return result;
+    };
+
+    return (manager ?? this.specialtyRepository.manager).transaction(run);
+  }
+
   /**
    * Create a new specialty.
    */
   async createSpecialty(payload: CreateSpecialtyPayload): Promise<SpecialtyResponse> {
-    const repository = this.getRepository(payload.manager);
-
     try {
-      const specialty = repository.create({
-        name: payload.name,
-        slug: payload.slug,
-        description: payload.description,
+      return await this.changeSpecialty(payload.manager, async (repository) => {
+        const specialty = repository.create({
+          name: payload.name,
+          slug: payload.slug,
+          description: payload.description,
+        });
+        return { specialty: await repository.save(specialty) };
       });
-
-      const savedSpecialty = await repository.save(specialty);
-
-      return {
-        specialty: savedSpecialty,
-      };
     } catch (error) {
       checkDatabaseError({
         e: error as Error,
@@ -131,34 +144,22 @@ export class SpecialtyService {
    * Update a specialty.
    */
   async updateSpecialty(payload: UpdateSpecialtyPayload): Promise<SpecialtyResponse> {
-    const repository = this.getRepository(payload.manager);
-
     try {
-      const specialty = await repository.preload({
-        id: payload.id,
-        ...(payload.name !== undefined && {
-          name: payload.name,
-        }),
-        ...(payload.slug !== undefined && {
-          slug: payload.slug,
-        }),
-        ...(payload.description !== undefined && {
-          description: payload.description,
-        }),
+      return await this.changeSpecialty(payload.manager, async (repository) => {
+        const specialty = await repository.findOne({
+          where: { id: payload.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!specialty) {
+          throw new NotFoundException({
+            message: 'Specialty not found in database.',
+            error: 'Specialty Not Found',
+          } as BaseException);
+        }
+
+        repository.merge(specialty, { name: payload.name, slug: payload.slug, description: payload.description });
+        return { specialty: await repository.save(specialty) };
       });
-
-      if (!specialty) {
-        throw new NotFoundException({
-          message: 'Specialty not found in database.',
-          error: 'Specialty Not Found',
-        } as BaseException);
-      }
-
-      const updatedSpecialty = await repository.save(specialty);
-
-      return {
-        specialty: updatedSpecialty,
-      };
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
@@ -176,19 +177,17 @@ export class SpecialtyService {
    * Soft-delete a specialty.
    */
   async deleteSpecialty(payload: DeleteSpecialtyPayload): Promise<void> {
-    const repository = this.getRepository(payload.manager);
-
     try {
-      const result = await repository.softDelete({
-        id: payload.id,
-      });
+      await this.changeSpecialty(payload.manager, async (repository) => {
+        const result = await repository.softDelete({ id: payload.id });
 
-      if (result.affected === 0) {
-        throw new NotFoundException({
-          message: 'Specialty not found in database.',
-          error: 'Specialty Not Found',
-        } as BaseException);
-      }
+        if (result.affected === 0) {
+          throw new NotFoundException({
+            message: 'Specialty not found in database.',
+            error: 'Specialty Not Found',
+          } as BaseException);
+        }
+      });
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;

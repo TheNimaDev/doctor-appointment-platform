@@ -4,6 +4,8 @@ import * as Modules from '@/modules';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import {
   AccessTokenGuard,
+  CacheEvictInterceptor,
+  CacheableInterceptor,
   ClientInfoMiddleware,
   ContextGuard,
   OwnershipGuard,
@@ -63,6 +65,7 @@ import { validationPipeOptions } from './lib/config/validation.config';
     Modules.PaymentModule,
     Modules.TransactionModule,
     Modules.HttpModule,
+    Modules.RedisModule,
   ],
   providers: [
     {
@@ -76,6 +79,14 @@ import { validationPipeOptions } from './lib/config/validation.config';
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: CacheableInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: CacheEvictInterceptor,
     },
     {
       provide: APP_FILTER,

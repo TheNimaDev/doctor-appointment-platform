@@ -27,3 +27,4 @@ export * from './prescription.types';
 export * from './payment.types';
 export * from './http.types';
 export * from './transaction.types';
+export * from './cache.types';
