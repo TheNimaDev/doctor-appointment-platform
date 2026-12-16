@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { ClinicService } from './clinic.service';
+import { CLINICS_CACHE_RESOURCE, ClinicService } from './clinic.service';
+import { Cacheable } from '@/common';
 import { CreateClinicDto, FindClinicDto, UpdateClinicDto, UpdateClinicStatusDto } from './dto';
 import type {
   AccessRequest,
@@ -52,6 +53,7 @@ export class ClinicController {
    */
   @Get()
   @ClinicDecorator.FindClinicsDecorators()
+  @Cacheable({ resource: CLINICS_CACHE_RESOURCE, kind: 'list', ttl: 30_000 })
   async findAllActive(): Promise<ApiResponse<ClinicsResponse>> {
     const data = await this.clinicService.findAll({});
 

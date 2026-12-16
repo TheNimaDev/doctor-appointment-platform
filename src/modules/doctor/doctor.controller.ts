@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { DoctorService } from './doctor.service';
+import { DOCTORS_CACHE_RESOURCE, DoctorService } from './doctor.service';
+import { Cacheable } from '@/common';
 import { CreateDoctorDto, FindDoctorDto, UpdateDoctorDto, UpdateDoctorStatusDto } from './dto';
 import type { AccessRequest, ApiResponse, DoctorResponse, DoctorsResponse } from '@/types';
 import * as DoctorDecorator from './decorators';
@@ -34,6 +35,7 @@ export class DoctorController {
    */
   @Get()
   @DoctorDecorator.FindDoctorsDecorators()
+  @Cacheable({ resource: DOCTORS_CACHE_RESOURCE, kind: 'list', ttl: 20_000 })
   async findAllActive(): Promise<ApiResponse<DoctorsResponse>> {
     const data = await this.doctorService.findAll({});
 

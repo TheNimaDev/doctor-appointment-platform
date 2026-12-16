@@ -46,6 +46,7 @@ export class SpecialtyController {
    */
   @Get(':idOrSlug')
   @SpecialtyDecorator.FindSpecialtyDecorators()
+  @Cacheable({ resource: SPECIALTIES_CACHE_RESOURCE, ttl: 30_000, paramsKey: ['idOrSlug'] })
   async getByIdOrSlug(@Param('idOrSlug') idOrSlug: string): Promise<ApiResponse<SpecialtyResponse>> {
     let specialty: SpecialtyResponse;
 
