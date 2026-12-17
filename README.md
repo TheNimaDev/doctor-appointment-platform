@@ -18,7 +18,7 @@ Doctor Appointment Platform is a full-stack application designed to simplify the
 
 The project is organized as a Monorepo containing separate Backend and Frontend applications, each with its own dependencies, configuration, and development workflow.
 
-The goal is to provide a maintainable foundation for a healthcare appointment booking system, with a focus on modular architecture, reliable business logic, and a consistent user experience.
+The goal is to build a maintainable healthcare appointment booking system with a focus on modular architecture, reliable business logic, security, and a consistent user experience.
 
 ## Features
 
@@ -28,19 +28,18 @@ The goal is to provide a maintainable foundation for a healthcare appointment bo
 - **Appointment Booking** — Appointment scheduling and time-slot management.
 - **Payment Management** — Appointment payment workflows.
 - **API Documentation** — Interactive REST API documentation.
-- **Responsive Interface** — A user-facing interface for interacting with the platform.
 
 ## Tech Stack
 
-| Component         | Technologies                |
-| ----------------- | --------------------------- |
-| Backend           | NestJS, TypeScript, Node.js |
-| Frontend          | React, TypeScript, Vite     |
-| Database          | MySQL                       |
-| ORM               | TypeORM                     |
-| Authentication    | JWT, Passport               |
-| API Documentation | Swagger / OpenAPI           |
-| Containerization  | Docker, Docker Compose      |
+| Component | Technologies |
+|---|---|
+| Backend | NestJS, TypeScript, Node.js |
+| Frontend | React, TypeScript, Vite |
+| Database | MySQL |
+| ORM | TypeORM |
+| Authentication | JWT, Passport |
+| API Documentation | Swagger / OpenAPI |
+| Containerization | Docker, Docker Compose |
 
 ## Project Structure
 
@@ -50,16 +49,16 @@ doctor-appointment-platform/
 │   ├── src/
 │   ├── db/
 │   ├── scripts/
+│   ├── public/
 │   ├── Dockerfile
+│   ├── package.json
 │   └── README.md
 │
 ├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── Dockerfile
-│   └── README.md
+│   └── (under development)
 │
 ├── docker-compose.yml
+├── package.json
 └── README.md
 ```
 
@@ -69,7 +68,7 @@ doctor-appointment-platform/
 
 - Node.js 24+
 - npm
-- Docker Desktop (for containerized development)
+- Docker Desktop
 
 ### Clone the Repository
 
@@ -81,59 +80,46 @@ cd doctor-appointment-platform
 
 ### Configure Environment Variables
 
-Configure the environment files separately for Backend and Frontend.
+Backend environment files are located in the `backend/` directory.
 
-Refer to each application's README for the required environment variables and setup instructions.
+Refer to the [Backend README](backend/README.md) for environment configuration and setup instructions.
 
 ### Run with Docker
 
-Build and start the applications using the root Docker Compose configuration:
+Build and start the available services using the root Docker Compose configuration:
 
 ```bash
-docker compose up -d --build
-```
-
-To start only the Backend:
-
-```bash
-docker compose up backend
-```
-
-To start only the Frontend:
-
-```bash
-docker compose up frontend
+npm run docker:up
 ```
 
 To stop the containers:
 
 ```bash
-docker compose down
+npm run docker:down
 ```
 
-**Note:** The exact services and their dependencies are defined in the root `docker-compose.yml`.
+**Note:** Docker Compose configuration and service dependencies are managed at the project root.
 
-### Run Applications Locally
+### Run Backend Locally
 
-Each application can also be started independently without Docker.
+The Backend can also be started independently without Docker.
 
-See the individual setup instructions:
+Follow the setup instructions in [Backend README](backend/README.md).
 
-- [Backend Setup](backend/README.md)
-- [Frontend Setup](frontend/README.md)
+### Frontend
+
+The Frontend application is planned and will be added in a future development phase.
 
 ## Documentation
 
-The project maintains separate documentation for the repository and each application.
-
-| Documentation                                   | Description                                    |
-| ----------------------------------------------- | ---------------------------------------------- |
-| [Backend Documentation](backend/README.md)      | Backend setup, architecture, and API           |
-| [Frontend Documentation](frontend/README.md)    | Frontend setup and application structure       |
-
+| Documentation | Description |
+|---|---|
+| [Backend Documentation](backend/README.md) | Backend setup, architecture, and API |
 
 ## Author
 
-**Nima** · [GitHub](https://github.com/TheNimaDev)
+**Nima**
+
+[GitHub](https://github.com/TheNimaDev)
 
 [Repository](https://github.com/TheNimaDev/doctor-appointment-platform)

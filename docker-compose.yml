@@ -1,25 +1,30 @@
 services:
   backend:
-    build: .
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     init: true
+    restart: unless-stopped
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: ${PORT:-3000}
-      APP_NAME: ${APP_NAME:-Doctor Appointment Platform}
+      APP_NAME: "${APP_NAME:-Doctor Appointment Platform}"
       BASE_URL: ${BASE_URL:-api/v1}
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-doctor_appointment_platform}
-      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env.docker to a non-root database user}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in backend/.env.docker}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in backend/.env.docker}
       DB_LOGGING: ${DB_LOGGING:-false}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       REDIS_DB: ${REDIS_DB:-}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-}
-      JWT_TOKEN_SECRET: ${JWT_TOKEN_SECRET:?Set JWT_TOKEN_SECRET in .env.docker}
+      JWT_TOKEN_SECRET: ${JWT_TOKEN_SECRET:?Set JWT_TOKEN_SECRET in backend/.env.docker}
       JWT_EXPIRES: ${JWT_EXPIRES:-1h}
       REFRESH_TOKEN_EXPIRES: ${REFRESH_TOKEN_EXPIRES:-12h}
       REFRESH_TOKEN_REMEMBER_EXPIRES: ${REFRESH_TOKEN_REMEMBER_EXPIRES:-7d}
@@ -34,9 +39,10 @@ services:
       ZIBAL_MERCHANT_ID: ${ZIBAL_MERCHANT_ID:-zibal}
       ZIBAL_CALLBACK_URL: ${ZIBAL_CALLBACK_URL:-http://localhost:${DOCKER_PUBLISHED_PORT}/api/v1/transactions}
     ports:
-      - '127.0.0.1:${DOCKER_PUBLISHED_PORT:?Set DOCKER_PUBLISHED_PORT in .env.docker}:${PORT:-3000}'
+      - "127.0.0.1:${DOCKER_PUBLISHED_PORT:?Set DOCKER_PUBLISHED_PORT in backend/.env.docker}:${PORT:-3000}"
     networks:
       - app
+
     healthcheck:
       test:
         - CMD
@@ -48,19 +54,17 @@ services:
       retries: 12
       start_period: 30s
 
-  redis:
-    image: redis:7-alpine
-    networks:
-      - app
-
   mysql:
     image: mysql:8.0
-    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_DATABASE: ${DB_NAME:-doctor_appointment_platform}
-      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.docker to a non-root database user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.docker}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in backend/.env.docker}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in backend/.env.docker}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in backend/.env.docker}
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
@@ -73,6 +77,17 @@ services:
       timeout: 4s
       retries: 12
       start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - app
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 networks:
   app:

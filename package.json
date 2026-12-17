@@ -1,0 +1,18 @@
+{
+  "name": "doctor-appointment-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A full-stack healthcare appointment booking platform.",
+  "scripts": {
+    "docker:up": "docker compose --env-file backend/.env.docker up -d --build --wait",
+    "docker:down": "docker compose --env-file backend/.env.docker down"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheNimaDev/doctor-appointment-platform.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TheNimaDev/doctor-appointment-platform/issues"
+  },
+  "homepage": "https://github.com/TheNimaDev/doctor-appointment-platform#readme"
+}

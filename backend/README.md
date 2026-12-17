@@ -4,7 +4,7 @@
 
 Built with NestJS, TypeScript, MySQL, and TypeORM.
 
-[Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Getting Started](#getting-started) · [API Documentation](#api-documentation) · [Author](#author)
+[Overview](#overview) · [Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Getting Started](#getting-started) · [API Documentation](#api-documentation) · [Author](#author)
 
 ![NestJS](https://img.shields.io/badge/NestJS-E0234E?style=flat-square&logo=nestjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -17,7 +17,7 @@ The backend application of the Doctor Appointment Platform, responsible for mana
 
 Built with NestJS and a modular architecture, focusing on maintainability, type safety, transaction consistency, and reliable business logic.
 
-This application exposes a versioned REST API consumed by the platform's frontend.
+This application exposes a versioned REST API for the platform's frontend.
 
 ## Features
 
@@ -89,7 +89,7 @@ Run the backend directly on your machine using a local MySQL instance.
 3. Create your local environment file:
 
    ```powershell
-   copy .env.example .env
+   Copy-Item .env.example .env
    ```
 
 4. Configure your database connection and required environment variables in `.env`.
@@ -114,21 +114,21 @@ Run the backend directly on your machine using a local MySQL instance.
 
 ### Docker Development
 
-The backend and MySQL run in separate containers.
+Docker Compose is managed from the project root. The Backend and its infrastructure services run in separate containers.
 
-1. Navigate to the backend directory:
+1. Navigate to the project root:
 
    ```bash
-   cd backend
+   cd doctor-appointment-platform
    ```
 
 2. Create your Docker environment file:
 
    ```powershell
-   copy .env.docker.example .env.docker
+   Copy-Item backend/.env.docker.example backend/.env.docker
    ```
 
-3. Configure the required environment variables in `.env.docker`.
+3. Configure the required environment variables in `backend/.env.docker`.
 
 4. Build and start the containers:
 
@@ -136,7 +136,7 @@ The backend and MySQL run in separate containers.
    npm run docker:up
    ```
 
-Database migrations and seeding run automatically before the backend starts.
+Database migrations and seeding are handled by the Docker startup process before the backend starts.
 
 To stop the containers while preserving database data:
 
@@ -177,7 +177,7 @@ The Docker address assumes the default `DOCKER_PUBLISHED_PORT=3001` configuratio
 
 The application exposes a health check endpoint:
 
-```text
+```http
 GET /health
 ```
 
