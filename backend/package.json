@@ -28,8 +28,8 @@
     "migration:revert": "npm run typeorm -- migration:revert -d db/data-source.ts",
     "migration:show": "npm run typeorm -- migration:show -d db/data-source.ts",
     "seed": "ts-node scripts/seed.ts",
-    "docker:up": "docker compose --env-file .env.docker up -d --build --wait",
-    "docker:down": "docker compose --env-file .env.docker down"
+    "docker:up": "docker compose -f ../docker-compose.yml --env-file ../.env.docker up -d --build --wait",
+    "docker:down": "docker compose -f ../docker-compose.yml --env-file ../.env.docker down"
   },
   "dependencies": {
     "@nestjs-modules/mailer": "^2.3.7",
